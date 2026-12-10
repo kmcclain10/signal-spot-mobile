@@ -39,3 +39,4 @@
 - Keep the public offer at / with SSR and member Home at /dashboard; protected loaders must remain under the managed auth gate.
 - Customer admin handlers verify database roles before privileged reads; support notes are staff-only and billing changes stay in Stripe.
 - Background alerts use owner-scoped FCM devices and a trigger-created service-only leased queue; messaging workers never cache trading pages.
+- EMA scanner: pure math in ema-cross-scan.ts, batched/cached Alpaca downloads in ema-scan.server.ts; read-only, links to Trade via search.

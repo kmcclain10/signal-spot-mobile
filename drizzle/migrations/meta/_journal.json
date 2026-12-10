@@ -120,6 +120,20 @@
       "when": 1795244308603,
       "tag": "0016_retire_iwm_security_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796868317853,
+      "tag": "0017_create_scanner_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796868335377,
+      "tag": "0018_scanner_preferences_policy_perf",
+      "breakpoints": true
     }
   ]
 }

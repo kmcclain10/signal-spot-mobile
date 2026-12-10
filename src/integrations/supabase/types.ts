@@ -1029,6 +1029,25 @@ export type Database = {
           },
         ]
       }
+      scanner_preferences: {
+        Row: {
+          ema_cross: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ema_cross?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ema_cross?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       settings: {
         Row: {
           lookback_days: number
