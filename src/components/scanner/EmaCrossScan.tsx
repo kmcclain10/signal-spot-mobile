@@ -52,7 +52,8 @@ export function EmaCrossScan() {
 
   return <section aria-label="EMA Crossover Scan" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
     <div className="min-w-0"><h2 className="flex items-center gap-2 font-semibold"><TrendingUp className="size-4 shrink-0 text-primary" />EMA Crossover Scan</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Large US stocks where the {s.fast} EMA is about to cross, or just crossed, the {s.slow} EMA.</p></div>
+      <p className="mt-1 text-sm text-muted-foreground">Large US stocks where the {s.fast} EMA is about to cross, or just crossed, the {s.slow} EMA.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Run anytime—even overnight, before the open, or on weekends. Closed-market scans use the latest available completed bars. Select “Include extended hours” to include available premarket and after-hours bars.</p></div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <Field label="Timeframe"><Select value={s.timeframe} onValueChange={v => set("timeframe", v as EmaScanSettings["timeframe"])}><SelectTrigger aria-label="Timeframe"><SelectValue /></SelectTrigger><SelectContent>{Object.keys(SCAN_TIMEFRAMES).map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></Field>
       <Field label="Fast EMA"><Input type="number" inputMode="numeric" value={s.fast} onChange={e => set("fast", Number(e.target.value) || 0)} /></Field>
@@ -86,7 +87,8 @@ export function EmaCrossScan() {
     {scan.error && <p className="text-sm text-destructive">{scan.error instanceof Error ? scan.error.message : "Scan failed"}</p>}
     {scan.data?.error && <p className="text-sm text-destructive">{scan.data.error}</p>}
     {scan.data && !scan.data.error && <>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><p className="min-w-0 text-sm text-muted-foreground">{rows.length} setups from {scan.data.scanned} stocks · {s.timeframe}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><div className="min-w-0"><p className="text-sm text-muted-foreground">{rows.length} setups from {scan.data.scanned} stocks · {s.timeframe}</p>
+        {scan.data.latestBar && <p className="mt-1 text-xs text-muted-foreground">Latest completed bar: {scan.data.latestBar} ET</p>}</div>
         <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><Download className="size-4" />CSV</Button></div>
       {rows.length ? <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[640px] text-sm">
         <thead className="bg-secondary/50 text-left text-xs text-muted-foreground"><tr>{["Ticker", "Price", `${s.fast} EMA`, `${s.slow} EMA`, "Gap %", "Status", "Bars since", "Last bar (ET)", ""].map(h => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>

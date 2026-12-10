@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { ema, resampleFromOpen, classifyCross, completedBars, matchesFilters, emaScanSettingsSchema, type ScanBar } from "@/lib/ema-cross-scan";
-import { fetchBarsPage, resetScanState } from "@/lib/server/ema-scan.server";
+import { ema, resampleFromOpen, classifyCross, completedBars, matchesFilters, emaScanSettingsSchema, defaultEmaScanSettings, type ScanBar } from "@/lib/ema-cross-scan";
+import { fetchBarsPage, resetScanState, runEmaScan } from "@/lib/server/ema-scan.server";
 import { IwmAlpacaError } from "@/lib/server/iwm-alpaca.server";
 
 const bar = (t: string, c: number, extra: Partial<ScanBar> = {}): ScanBar => ({ t, o: c, h: c, l: c, c, v: 100, ...extra });
@@ -50,6 +50,47 @@ describe("cross detection", () => {
     expect(matchesFilters("crossed-down", "bullish", "all")).toBe(false);
   });
   it("requires the fast EMA to be shorter than the slow EMA", () => expect(emaScanSettingsSchema.safeParse({ fast: 20, slow: 9 }).success).toBe(false));
+});
+
+describe("scans outside regular market hours", () => {
+  afterEach(() => resetScanState());
+
+  const hourlyBars = (day: string) => [
+    bar(`${day}T14:30:00Z`, 10),
+    ...[15, 16, 17, 18, 19, 20].map((hour, i) => bar(`${day}T${String(hour).padStart(2, "0")}:00:00Z`, [9, 8, 7, 6, 5, 20][i]!)),
+  ];
+  const settings = defaultEmaScanSettings();
+  const regularSettings = { ...settings, fast: 3, slow: 5, universe: "custom" as const, customSymbols: ["AAPL"], alignment: "clock" as const };
+
+  it.each([
+    ["after hours", "2026-12-08T23:00:00Z", "2026-12-08"],
+    ["overnight", "2026-12-09T07:00:00Z", "2026-12-08"],
+    ["premarket", "2026-12-09T12:00:00Z", "2026-12-08"],
+    ["on a weekend", "2026-12-05T18:00:00Z", "2026-12-04"],
+  ])("uses the latest completed session bars %s", async (_label, nowValue, day) => {
+    const now = new Date(nowValue);
+    const call = vi.fn().mockResolvedValue({ bars: { AAPL: hourlyBars(day) } });
+    const result = await runEmaScan({ call }, regularSettings, now, vi.fn(async () => {}));
+
+    expect(result.scanned).toBe(1);
+    expect(result.rows[0]).toMatchObject({ symbol: "AAPL", status: "crossed-up", lastBar: `${day} 15:00` });
+    expect(result.latestBar).toBe(`${day} 15:00`);
+    const params = new URLSearchParams(String(call.mock.calls[0]![0]).split("?")[1]);
+    expect(params.get("end")).toBe(now.toISOString());
+  });
+
+  it("includes completed premarket and after-hours bars only in extended-hours mode", async () => {
+    const withExtended = [
+      ...hourlyBars("2026-12-08"),
+      bar("2026-12-08T22:00:00Z", 21), // 17:00 ET after hours
+      bar("2026-12-09T09:00:00Z", 22), // 04:00 ET premarket
+    ];
+    const call = vi.fn().mockResolvedValue({ bars: { AAPL: withExtended } });
+    const result = await runEmaScan({ call }, { ...regularSettings, session: "extended", recent: 3 }, new Date("2026-12-09T12:00:00Z"), vi.fn(async () => {}));
+
+    expect(result.latestBar).toBe("2026-12-09 04:00");
+    expect(result.rows[0]?.lastBar).toBe("2026-12-09 04:00");
+  });
 });
 
 describe("Alpaca download safety", () => {

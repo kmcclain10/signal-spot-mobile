@@ -60,23 +60,35 @@ function cacheUntil(alpacaTf: string, end: Date) {
 }
 export async function runEmaScan(api: Api, s: EmaScanSettings, now: Date, sleep = realSleep) {
   const symbols = s.universe === "custom" ? [...new Set(s.customSymbols)] : TOP_100.map(([sym]) => sym);
-  if (!symbols.length) return { rows: [], scanned: 0 };
+  if (!symbols.length) return { rows: [], scanned: 0, latestBar: null };
   const resample = needsOpenResample(s);
   const alpacaTf = resample ? "30Min" : SCAN_TIMEFRAMES[s.timeframe].alpaca;
+  // Historical bars remain available when the market is closed; `now` is only the upper request bound.
   const bars = await getCandles(api, symbols, alpacaTf, lookbackStart(s, now), now, sleep);
   const rows = [];
+  let latestBar: string | null = null;
+  let latestBarMs = -Infinity;
   for (const sym of symbols) {
     let series: (ScanBar & { end?: string })[] = bars[sym] ?? [];
     if (isIntraday(s.timeframe) && s.session === "rth") series = series.filter(b => isRegularHours(b.t));
     if (resample) series = resampleFromOpen(series, SCAN_TIMEFRAMES[s.timeframe].minutes);
     series = completedBars(series, s.timeframe, now, s.includeLiveBar);
+    const last = series[series.length - 1];
+    if (last && Date.parse(last.t) > latestBarMs) {
+      latestBarMs = Date.parse(last.t);
+      latestBar = formatBarTime(last.t);
+    }
     const signal = classifyCross(series.map(b => b.c), s);
-    if (!signal) continue;
-    const last = series[series.length - 1]!, et = etClock(last.t);
+    if (!signal || !last) continue;
     rows.push({ symbol: sym, name: TOP_100_NAMES.get(sym) ?? sym, ...signal,
-      lastBar: `${et.date} ${String(Math.floor(et.minutes / 60)).padStart(2, "0")}:${String(et.minutes % 60).padStart(2, "0")}`,
+      lastBar: formatBarTime(last.t),
       chart: series.slice(-80).map(b => ({ t: b.t, c: b.c })) });
   }
   rows.sort((a, b) => Math.abs(a.gapPct) - Math.abs(b.gapPct));
-  return { rows, scanned: symbols.length };
+  return { rows, scanned: symbols.length, latestBar };
+}
+
+function formatBarTime(timestamp: string) {
+  const et = etClock(timestamp);
+  return `${et.date} ${String(Math.floor(et.minutes / 60)).padStart(2, "0")}:${String(et.minutes % 60).padStart(2, "0")}`;
 }
