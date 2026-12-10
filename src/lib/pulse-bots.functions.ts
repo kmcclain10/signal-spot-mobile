@@ -35,7 +35,7 @@ export const savePulseBot=createServerFn({method:"POST"}).middleware([requireSup
     if(!asset.tradable || asset.status!=="active") throw new Error(`${symbol} is not tradable`);
     if(data.config.instrument==="shares" && data.config.direction!=="long" && !asset.shortable) throw new Error(`${symbol} cannot be shorted on this account`);
   }
-  const row={config:data.config as unknown as Json,enabled:data.config.enabled};
+  const row={config:data.config as unknown as NonNullable<Json>,enabled:data.config.enabled};
   const result=data.id ? await context.supabase.from("pulse_bot_configs").update(row).eq("id",data.id).eq("user_id",context.userId).select("id").single() : await context.supabase.from("pulse_bot_configs").insert({...row,user_id:context.userId}).select("id").single();
   if(result.error) throw new Error(result.error.message);
   return result.data;
