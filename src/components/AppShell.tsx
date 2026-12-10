@@ -14,6 +14,7 @@ import {
   Menu,
   Plug,
   Wallet,
+  Radar,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSettings } from "@/hooks/use-app-data";
@@ -36,6 +37,7 @@ const NAV = [
   { to: "/settings", label: "Account", icon: UserRound },
 ] as const;
 const SECONDARY = [
+  { to: "/scanner", label: "Scanner", icon: Radar },
   { to: "/explore", label: "Explore", icon: Search },
   { to: "/trade", label: "Trade", icon: CandlestickChart },
   { to: "/iwm", label: "IWM 9/20 Momentum", icon: Activity },
