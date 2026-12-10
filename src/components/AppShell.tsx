@@ -33,11 +33,11 @@ const NAV = [
   { to: "/dashboard", label: "Home", icon: Home },
   { to: "/signals", label: "Alerts", icon: Bell },
   { to: "/bots", label: "Bots", icon: Bot },
-  { to: "/orders", label: "Activity", icon: Wallet },
+  { to: "/scanner", label: "Scanner", icon: Radar },
   { to: "/settings", label: "Account", icon: UserRound },
 ] as const;
 const SECONDARY = [
-  { to: "/scanner", label: "Scanner", icon: Radar },
+  { to: "/orders", label: "Activity", icon: Wallet },
   { to: "/explore", label: "Explore", icon: Search },
   { to: "/trade", label: "Trade", icon: CandlestickChart },
   { to: "/iwm", label: "IWM 9/20 Momentum", icon: Activity },
