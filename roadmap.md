@@ -1,3 +1,8 @@
+# Terminal
+- [x] Add protected layout-only Terminal, coordinated palette, More link, mobile panels and local command recall.
+- [x] Verify signed-in desktop, 320px/390px phones, More link, unchanged five tabs, pinned command, history reload and signed-out protection; 254 tests pass. No data or order endpoints in this stage.
+- [ ] Stages 2–7 — await owner review of the layout before adding parser, market data, charting, macro/filings and backtesting.
+
 # Public automation guide
 - [x] Add /automation with options, account control, API-key setup, paper/live limits, risk, permissions and current Alpaca sources.
 - [x] Link public footer, automation pricing card and IWM rules; correct kill-switch explanation only. Existing /welcome redirect and member footer preserved.

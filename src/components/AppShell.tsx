@@ -15,6 +15,7 @@ import {
   Plug,
   Wallet,
   Radar,
+  SquareTerminal,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSettings } from "@/hooks/use-app-data";
@@ -38,6 +39,7 @@ const NAV = [
 ] as const;
 const SECONDARY = [
   { to: "/orders", label: "Activity", icon: Wallet },
+  { to: "/terminal", label: "Terminal", icon: SquareTerminal },
   { to: "/explore", label: "Explore", icon: Search },
   { to: "/trade", label: "Trade", icon: CandlestickChart },
   { to: "/iwm", label: "IWM 9/20 Momentum", icon: Activity },

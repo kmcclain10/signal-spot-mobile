@@ -1,0 +1,2 @@
+- Terminal is an isolated read-only research workspace; use scoped semantic theme tokens and keep browser-only command history in effects/events so the shared app and SSR stay unchanged.
+- Terminal stages must never place orders or feed hypothetical results into Signals or Performance; future data reads use authenticated paper market-data credentials only.

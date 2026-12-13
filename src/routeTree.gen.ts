@@ -37,6 +37,7 @@ import { Route as AuthenticatedScannerRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSignalsRouteImport } from './routes/_authenticated/signals'
 import { Route as AuthenticatedStrategiesRouteImport } from './routes/_authenticated/strategies'
+import { Route as AuthenticatedTerminalRouteImport } from './routes/_authenticated/terminal'
 import { Route as AuthenticatedTradeRouteImport } from './routes/_authenticated/trade'
 import { Route as StrategiesIndexRouteImport } from './routes/strategies/index'
 import { Route as StrategiesSlugRouteImport } from './routes/strategies/$slug'
@@ -187,6 +188,11 @@ const AuthenticatedStrategiesRoute = AuthenticatedStrategiesRouteImport.update({
   path: '/strategies',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTerminalRoute = AuthenticatedTerminalRouteImport.update({
+  id: '/terminal',
+  path: '/terminal',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTradeRoute = AuthenticatedTradeRouteImport.update({
   id: '/trade',
   path: '/trade',
@@ -259,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/signals': typeof AuthenticatedSignalsRoute
   '/strategies': typeof AuthenticatedStrategiesRoute
+  '/terminal': typeof AuthenticatedTerminalRoute
   '/trade': typeof AuthenticatedTradeRoute
   '/strategies/$slug': typeof StrategiesSlugRoute
   '/strategies/': typeof StrategiesIndexRoute
@@ -296,6 +303,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/signals': typeof AuthenticatedSignalsRoute
   '/strategies': typeof StrategiesIndexRoute
+  '/terminal': typeof AuthenticatedTerminalRoute
   '/trade': typeof AuthenticatedTradeRoute
   '/strategies/$slug': typeof StrategiesSlugRoute
   '/quote/$symbol': typeof AuthenticatedQuoteSymbolRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/signals': typeof AuthenticatedSignalsRoute
   '/_authenticated/strategies': typeof AuthenticatedStrategiesRoute
+  '/_authenticated/terminal': typeof AuthenticatedTerminalRoute
   '/_authenticated/trade': typeof AuthenticatedTradeRoute
   '/strategies/$slug': typeof StrategiesSlugRoute
   '/strategies/': typeof StrategiesIndexRoute
@@ -373,6 +382,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signals'
     | '/strategies'
+    | '/terminal'
     | '/trade'
     | '/strategies/$slug'
     | '/strategies/'
@@ -410,6 +420,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signals'
     | '/strategies'
+    | '/terminal'
     | '/trade'
     | '/strategies/$slug'
     | '/quote/$symbol'
@@ -447,6 +458,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/signals'
     | '/_authenticated/strategies'
+    | '/_authenticated/terminal'
     | '/_authenticated/trade'
     | '/strategies/$slug'
     | '/strategies/'
@@ -679,6 +691,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStrategiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/terminal': {
+      id: '/_authenticated/terminal'
+      path: '/terminal'
+      fullPath: '/terminal'
+      preLoaderRoute: typeof AuthenticatedTerminalRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trade': {
       id: '/_authenticated/trade'
       path: '/trade'
@@ -752,6 +771,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSignalsRoute: typeof AuthenticatedSignalsRoute
   AuthenticatedStrategiesRoute: typeof AuthenticatedStrategiesRoute
+  AuthenticatedTerminalRoute: typeof AuthenticatedTerminalRoute
   AuthenticatedTradeRoute: typeof AuthenticatedTradeRoute
   AuthenticatedQuoteSymbolRoute: typeof AuthenticatedQuoteSymbolRoute
 }
@@ -770,6 +790,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSignalsRoute: AuthenticatedSignalsRoute,
   AuthenticatedStrategiesRoute: AuthenticatedStrategiesRoute,
+  AuthenticatedTerminalRoute: AuthenticatedTerminalRoute,
   AuthenticatedTradeRoute: AuthenticatedTradeRoute,
   AuthenticatedQuoteSymbolRoute: AuthenticatedQuoteSymbolRoute,
 }
