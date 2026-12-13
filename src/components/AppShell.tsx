@@ -57,7 +57,7 @@ export function ModeBadge() {
     <span
       className={cn(
         "num rounded-md px-2 py-0.5 text-xs font-semibold tracking-wider",
-        live ? "bg-loss text-destructive-foreground" : "bg-secondary text-muted-foreground",
+        live ? "bg-loss text-loss-foreground" : "bg-secondary text-muted-foreground",
       )}
     >
       {live ? "LIVE" : "PAPER"}
