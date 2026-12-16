@@ -1,9 +1,19 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ComponentProps } from "react";
 import { createRouter } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TerminalWorkspace } from "@/components/terminal/TerminalWorkspace";
+import type { TerminalData, TerminalDataRequest } from "@/lib/terminal-data";
 import { routeTree } from "@/routeTree.gen";
+
+const pending = () => new Promise<never>(() => {});
+function renderTerminal(props: Partial<ComponentProps<typeof TerminalWorkspace>> = {}) {
+  const loadData = props.loadData ?? vi.fn(pending);
+  const onPanelChange = props.onPanelChange ?? vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><TerminalWorkspace {...props} loadData={loadData} onPanelChange={onPanelChange} /></QueryClientProvider>);
+  return { loadData, onPanelChange };
+}
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -13,19 +23,18 @@ describe("Terminal layout", () => {
     expect(router.matchRoutes("/terminal").map(match => match.routeId)).toContain("/_authenticated/terminal");
   });
 
-  it("runs function keys directly and routes WEI to Markets without a data call", () => {
-    const onPanelChange = vi.fn();
-    render(<TerminalWorkspace onPanelChange={onPanelChange} />);
+  it("runs function keys directly and requests WEI data for Markets", () => {
+    const { onPanelChange, loadData } = renderTerminal();
     fireEvent.click(screen.getByRole("button", { name: "F2 WEI" }));
     expect(onPanelChange).toHaveBeenCalledWith("markets");
     expect(screen.getByRole("textbox", { name: "Terminal command" })).toHaveValue("");
     expect(within(screen.getByRole("region", { name: "MARKETS" })).getByText("LOADING…")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("COMMAND ACCEPTED: WEI");
+    expect(loadData).toHaveBeenCalledWith({ kind: "wei" });
   });
 
   it("uses the active symbol for chart and backtest function keys", () => {
-    const onPanelChange = vi.fn();
-    render(<TerminalWorkspace onPanelChange={onPanelChange} />);
+    const { onPanelChange } = renderTerminal();
     const input = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(input, { target: { value: "NVDA Q" } });
     fireEvent.submit(input.closest("form")!);
@@ -37,7 +46,7 @@ describe("Terminal layout", () => {
   });
 
   it("lists every command from HELP", () => {
-    render(<TerminalWorkspace onPanelChange={vi.fn()} />);
+    const { loadData } = renderTerminal();
     fireEvent.click(screen.getByRole("button", { name: "F1 HELP" }));
     const output = screen.getByRole("region", { name: "OUTPUT / BACKTEST" });
     expect(within(output).getByText("TERMINAL COMMANDS")).toBeInTheDocument();
@@ -45,8 +54,7 @@ describe("Terminal layout", () => {
   });
 
   it("shows malformed commands in Output with a suggestion", () => {
-    const onPanelChange = vi.fn();
-    render(<TerminalWorkspace onPanelChange={onPanelChange} />);
+    const { onPanelChange } = renderTerminal();
     const input = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(input, { target: { value: "NVDA XYZ" } });
     fireEvent.submit(input.closest("form")!);
@@ -55,8 +63,8 @@ describe("Terminal layout", () => {
     expect(within(screen.getByRole("region", { name: "OUTPUT / BACKTEST" })).getByText("COMMAND ERROR")).toBeInTheDocument();
   });
 
-  it("recalls submitted commands without any data call", () => {
-    render(<TerminalWorkspace onPanelChange={vi.fn()} />);
+  it("recalls submitted commands and sends no request for later-stage commands", () => {
+    const { loadData } = renderTerminal();
     const input = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(input, { target: { value: "NVDA GP" } });
     fireEvent.submit(input.closest("form")!);
@@ -65,5 +73,33 @@ describe("Terminal layout", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(input).toHaveValue("");
     expect(JSON.parse(localStorage.getItem("signalspot:terminal:commands")!)).toEqual(["NVDA GP"]);
+    expect(within(screen.getByRole("region", { name: "CHART" })).getByText(/Stage 4\. No request has been sent/)).toBeInTheDocument();
+    expect(loadData).not.toHaveBeenCalled();
+  });
+
+  it("renders a quote, keeps other panels, and opens a quote from a Markets row", async () => {
+    const quote = { symbol: "SPY", label: null, group: null, price: 601.25, change: 1.25, percent: 0.2083, at: "2026-12-15T20:59:58Z", bid: 601.2, ask: 601.3, bidSize: 2, askSize: 3, spread: 0.1, open: 600, high: 602, low: 599, previous: 600, volume: 1234567 };
+    const loadData = vi.fn(async (request: TerminalDataRequest): Promise<TerminalData> => request.kind === "wei"
+      ? { kind: "wei", rows: [{ symbol: "SPY", label: "S&P 500", group: "US", price: 601.25, change: 1.25, percent: 0.2083, at: null }], asOf: "2026-12-15T21:00:00Z", error: null }
+      : { kind: "q", symbol: "SPY", quote, asOf: "2026-12-15T21:00:00Z", error: null });
+    renderTerminal({ loadData });
+    fireEvent.click(screen.getByRole("button", { name: "F2 WEI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quote SPY" }));
+    const output = screen.getByRole("region", { name: "OUTPUT / BACKTEST" });
+    expect(await within(output).findByText("601.25")).toBeInTheDocument();
+    expect(within(output).getByText("+1.25 (+0.21%)")).toBeInTheDocument();
+    expect(within(output).getByText("1,234,567")).toBeInTheDocument();
+    expect(loadData).toHaveBeenLastCalledWith({ kind: "q", symbol: "SPY" });
+    expect(within(screen.getByRole("region", { name: "MARKETS" })).getByText("S&P 500")).toBeInTheDocument();
+  });
+
+  it("shows a data-source message instead of invented values", async () => {
+    renderTerminal({ loadData: vi.fn(async () => ({ kind: "q" as const, symbol: "ZZZZ", quote: null, asOf: "2026-12-15T21:00:00Z", error: "ZZZZ was not found." })) });
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: "ZZZZ Q" } });
+    fireEvent.submit(input.closest("form")!);
+    const output = screen.getByRole("region", { name: "OUTPUT / BACKTEST" });
+    expect(await within(output).findByText("NO DATA")).toBeInTheDocument();
+    expect(within(output).getByText("ZZZZ was not found.")).toBeInTheDocument();
   });
 });

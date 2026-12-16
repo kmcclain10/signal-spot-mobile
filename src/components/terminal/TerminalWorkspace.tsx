@@ -3,12 +3,12 @@ import { SquareTerminal } from "lucide-react";
 import { marketStatus } from "@/lib/market-hours";
 import {
   parseTerminalCommand,
-  TERMINAL_HELP,
   terminalPanelForCommand,
   type TerminalCommand,
   type TerminalPanel,
 } from "@/lib/terminal-commands";
 import { cn } from "@/lib/utils";
+import { TerminalPanel as PanelView, type TerminalLoader, type TerminalRun } from "./TerminalPanel";
 
 const PANELS = [
   { id: "markets", label: "MARKETS", short: "MKT", area: "lg:col-span-3" },
@@ -18,21 +18,19 @@ const PANELS = [
 ] as const;
 const KEYS = ["HELP", "WEI", "GP", "N", "ECO", "BT"] as const;
 const HISTORY_KEY = "signalspot:terminal:commands";
-const DATA_STAGE: Partial<Record<TerminalCommand["kind"], number>> = {
-  q: 3, des: 3, n: 3, wei: 3, most: 3, crypto: 3, gp: 4, eco: 5, fil: 5, bt: 6,
-};
 
 function activePanel(command: TerminalCommand | null): TerminalPanel | null {
   if (!command) return null;
   return command.kind === "error" ? "output" : terminalPanelForCommand(command);
 }
 
-export function TerminalWorkspace({ panel = "chart", onPanelChange }: { panel?: TerminalPanel; onPanelChange: (panel: TerminalPanel) => void }) {
+export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData }: { panel?: TerminalPanel; onPanelChange: (panel: TerminalPanel) => void; loadData: TerminalLoader }) {
   const [command, setCommand] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [cursor, setCursor] = useState(0);
   const [submitted, setSubmitted] = useState("");
   const [parsed, setParsed] = useState<TerminalCommand | null>(null);
+  const [runs, setRuns] = useState<Partial<Record<TerminalPanel, TerminalRun>>>({});
   const [activeSymbol, setActiveSymbol] = useState("SPY");
   const [clock, setClock] = useState<{ time: string; status: ReturnType<typeof marketStatus> } | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -66,7 +64,10 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange }: { panel?: 
     setParsed(result);
     setCommand("");
     if (result.kind !== "error" && "symbol" in result && result.symbol) setActiveSymbol(result.symbol);
-    onPanelChange(result.kind === "error" ? "output" : terminalPanelForCommand(result));
+    const target = result.kind === "error" ? "output" : terminalPanelForCommand(result);
+    // Each panel keeps its own last command, so a quote in Output leaves Markets and News in place.
+    setRuns(current => ({ ...current, [target]: { command: result, run: (current[target]?.run ?? 0) + 1 } }));
+    onPanelChange(target);
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(commands)); } catch { /* No storage needed to use the page. */ }
   }
 
@@ -116,39 +117,12 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange }: { panel?: 
     </div>
 
     <p role="status" aria-live="polite" className={cn("py-3 text-[10px] leading-relaxed", parsed?.kind === "error" ? "text-loss" : "text-muted-foreground")}>
-      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "STAGE 2 PARSER READY · ENTER HELP FOR EVERY COMMAND · NO MARKET DATA IS CONNECTED YET."}
+      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · Q, DES, N, WEI, MOST AND CRYPTO LOAD READ-ONLY MARKET DATA."}
     </p>
     <div className="grid min-w-0 gap-3 lg:grid-cols-12">
-      {PANELS.map(item => {
-        const isCommandTarget = commandPanel === item.id;
-        return <section key={item.id} id={`terminal-panel-${item.id}`} aria-label={item.label} className={cn("min-w-0 flex-col border border-border bg-background", item.area, panel === item.id ? "flex" : "hidden lg:flex")}>
-          <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2 text-[10px]">
-            <h2 className="font-semibold tracking-wider">{item.label}</h2>
-            <span className="text-muted-foreground">{activeSymbol} · AS OF —</span>
-          </header>
-          {isCommandTarget && parsed?.kind === "help" ? <div className="max-h-[32rem] flex-1 overflow-auto px-3 py-3">
-            <h3 className="mb-3 text-xs text-primary">TERMINAL COMMANDS</h3>
-            <ul className="space-y-3">
-              {TERMINAL_HELP.map(help => <li key={help.kind} className="border-b border-border pb-3 last:border-0">
-                <p className="break-words text-[11px] text-foreground">{help.syntax}</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{help.description}</p>
-                <p className="mt-1 text-[10px] text-primary">EXAMPLE: {help.example}</p>
-              </li>)}
-            </ul>
-          </div> : <div className={cn("flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center", item.id === "output" ? "min-h-64 lg:min-h-56" : "min-h-96 lg:min-h-[30rem]")}>
-            <span aria-hidden="true" className="text-2xl text-muted-foreground">&gt;_</span>
-            {isCommandTarget && parsed ? <>
-              <p className={cn("text-xs tracking-[0.15em]", parsed.kind === "error" && "text-loss")}>{parsed.kind === "error" ? "COMMAND ERROR" : "LOADING…"}</p>
-              <p className="max-w-prose break-words text-[10px] leading-relaxed text-muted-foreground">{parsed.kind === "error" ? parsed.message : `Data connection arrives in Stage ${DATA_STAGE[parsed.kind] ?? 3}. No request has been sent.`}</p>
-            </> : <>
-              <p className="text-xs tracking-[0.15em]">AWAITING COMMAND</p>
-              <p className="text-[10px] text-muted-foreground">No data loaded</p>
-            </>}
-          </div>}
-        </section>;
-      })}
+      {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} />)}
     </div>
     <p className="mt-4 border-t py-3 text-[10px] leading-relaxed text-muted-foreground">DATA: ALPACA · FRED · SEC EDGAR — READ-ONLY, NO ORDERS ARE PLACED FROM THIS PAGE</p>
-    <p className="text-[10px] text-muted-foreground">Commands are parsed locally. Planned data sources are not connected in Stage 2.</p>
+    <p className="text-[10px] text-muted-foreground">Quotes, listings, news, movers and crypto come from Alpaca market data. Charts, FRED, SEC filings and backtests are not connected yet.</p>
   </section>;
 }
