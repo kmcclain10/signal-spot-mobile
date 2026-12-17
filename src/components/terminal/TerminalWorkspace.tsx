@@ -117,12 +117,12 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData, tr
     </div>
 
     <p role="status" aria-live="polite" className={cn("py-3 text-[10px] leading-relaxed", parsed?.kind === "error" ? "text-loss" : "text-muted-foreground")}>
-      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · GP, Q, DES, N, WEI, MOST AND CRYPTO LOAD READ-ONLY MARKET DATA."}
+      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · GP, Q, DES, N, WEI, MOST, CRYPTO AND FIL LOAD READ-ONLY DATA."}
     </p>
     <div className="grid min-w-0 gap-3 lg:grid-cols-12">
       {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} tradeLink={tradeLink} />)}
     </div>
     <p className="mt-4 border-t py-3 text-[10px] leading-relaxed text-muted-foreground">DATA: ALPACA · FRED · SEC EDGAR — READ-ONLY, NO ORDERS ARE PLACED FROM THIS PAGE</p>
-    <p className="text-[10px] text-muted-foreground">Charts, quotes, listings, news, movers and crypto come from Alpaca market data. FRED, SEC filings and backtests are not connected yet.</p>
+    <p className="text-[10px] text-muted-foreground">Charts, quotes, listings, news, movers and crypto come from Alpaca market data. FIL loads official SEC EDGAR filings. FRED economic data is not connected, and backtests arrive in Stage 6.</p>
   </section>;
 }

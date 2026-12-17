@@ -1,4 +1,4 @@
-import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, chartRanges, chartSeries, chartWindow, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type TerminalData, type TerminalDataRequest, type TerminalFeed } from "@/lib/terminal-data";
+import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, chartRanges, chartSeries, chartWindow, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type AlpacaTerminalDataRequest, type TerminalData, type TerminalFeed } from "@/lib/terminal-data";
 
 /** Read-only fetcher: the Terminal is only ever handed GET access, so it cannot submit or cancel orders. */
 export type TerminalGet = (path: string, marketData: boolean) => Promise<any>;
@@ -55,7 +55,7 @@ async function loadBars(get: TerminalGet, symbol: string, crypto: boolean, windo
 const UNAVAILABLE = "Market data is unavailable right now. Try again in a minute.";
 const keyed = (result: any) => (result?.snapshots ?? result ?? {}) as Record<string, any>;
 
-export async function loadTerminalData(get: TerminalGet, request: TerminalDataRequest, now: Date): Promise<TerminalData> {
+export async function loadTerminalData(get: TerminalGet, request: AlpacaTerminalDataRequest, now: Date): Promise<TerminalData> {
   const asOf = now.toISOString();
   const fail = (message: string) => emptyTerminalData(request, asOf, message);
   try {

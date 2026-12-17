@@ -1318,6 +1318,25 @@ export type Database = {
         }
         Relationships: []
       }
+      terminal_public_cache: {
+        Row: {
+          expires_at: string
+          key: string
+          payload: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          key: string
+          payload: NonNullable<Json>
+        }
+        Update: {
+          expires_at?: string
+          key?: string
+          payload?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

@@ -11,6 +11,7 @@ describe("Terminal data requests", () => {
   it("maps Stage 3 commands to data requests and leaves later stages unrequested", () => {
     expect(request("aapl q")).toEqual({ kind: "q", symbol: "AAPL" });
     expect(request("BTC/USD DES")).toEqual({ kind: "des", symbol: "BTC/USD" });
+    expect(request("AAPL FIL")).toEqual({ kind: "fil", symbol: "AAPL" });
     expect(request("N")).toEqual({ kind: "n" });
     expect(request("TSLA N")).toEqual({ kind: "n", symbol: "TSLA" });
     expect(request("WEI")).toEqual({ kind: "wei" });
@@ -18,7 +19,7 @@ describe("Terminal data requests", () => {
     expect(request("CRYPTO")).toEqual({ kind: "crypto" });
     expect(request("nvda gp 1w 5y")).toEqual({ kind: "gp", symbol: "NVDA", timeframe: "1W", range: "5Y" });
     expect(request("BTC/USD")).toEqual({ kind: "gp", symbol: "BTC/USD", timeframe: "1D", range: "1Y" });
-    for (const later of ["AAPL FIL", "ECO", "NVDA BT EMA9_20", "HELP"]) expect(request(later)).toBeNull();
+    for (const later of ["ECO", "NVDA BT EMA9_20", "HELP"]) expect(request(later)).toBeNull();
   });
 
   it("rejects symbols that could alter a request path", () => {

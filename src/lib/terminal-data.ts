@@ -24,6 +24,7 @@ const symbol = z.string().regex(/^(?:[A-Z]{1,6}(?:\.[A-Z]{1,6})?|[A-Z]{1,6}\/[A-
 export const terminalDataRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("q"), symbol }),
   z.object({ kind: z.literal("des"), symbol }),
+  z.object({ kind: z.literal("fil"), symbol }),
   z.object({ kind: z.literal("n"), symbol: symbol.optional() }),
   z.object({ kind: z.literal("wei") }),
   z.object({ kind: z.literal("most") }),
@@ -31,12 +32,14 @@ export const terminalDataRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("gp"), symbol, timeframe: z.enum(TERMINAL_TIMEFRAMES), range: z.enum(TERMINAL_RANGES) }),
 ]);
 export type TerminalDataRequest = z.infer<typeof terminalDataRequestSchema>;
+export type AlpacaTerminalDataRequest = Exclude<TerminalDataRequest, { kind: "fil" }>;
 
 export type TerminalRow = { symbol: string; label: string | null; group: string | null; price: number | null; change: number | null; percent: number | null; at: string | null };
 export type TerminalQuote = TerminalRow & { bid: number | null; ask: number | null; bidSize: number | null; askSize: number | null; spread: number | null; open: number | null; high: number | null; low: number | null; previous: number | null; volume: number | null };
 export type TerminalAsset = { symbol: string; name: string; exchange: string; assetClass: string; status: string; tradable: boolean; marginable: boolean; shortable: boolean; easyToBorrow: boolean; fractionable: boolean; optionable: boolean };
 export type TerminalNewsItem = { id: string; title: string; summary: string; source: string; at: string; url: string; symbols: string[] };
 export type TerminalActive = { symbol: string; volume: number | null; trades: number | null };
+export type TerminalFiling = { accession: string; date: string; form: string; description: string; url: string };
 /** Daily and weekly bars carry a calendar day; intraday bars carry epoch seconds. */
 export type TerminalBar = { time: string | number; open: number; high: number; low: number; close: number; volume: number; sma50: number | null; sma200: number | null };
 /** `sip` is the consolidated tape (15 minutes behind); `iex` is one exchange. */
@@ -46,6 +49,7 @@ type Meta = { asOf: string; error: string | null };
 export type TerminalData = Meta & (
   | { kind: "q"; symbol: string; quote: TerminalQuote | null }
   | { kind: "des"; symbol: string; asset: TerminalAsset | null }
+  | { kind: "fil"; symbol: string; cik: string | null; items: TerminalFiling[]; message: string | null }
   | { kind: "n"; symbol: string | null; items: TerminalNewsItem[] }
   | { kind: "wei" | "crypto"; rows: TerminalRow[] }
   | { kind: "gp"; symbol: string; timeframe: TerminalTimeframe; range: TerminalRange; bars: TerminalBar[]; crosses: TerminalCross[]; truncated: boolean; partial: boolean; feed: TerminalFeed }
@@ -58,7 +62,7 @@ export const isCryptoPair = (value: string) => value.includes("/");
 /** Maps a parsed command to a data request, or null when a later stage supplies its data. */
 export function terminalDataRequest(command: TerminalExecutableCommand): TerminalDataRequest | null {
   switch (command.kind) {
-    case "q": case "des": return { kind: command.kind, symbol: command.symbol };
+    case "q": case "des": case "fil": return { kind: command.kind, symbol: command.symbol };
     case "n": return command.symbol ? { kind: "n", symbol: command.symbol } : { kind: "n" };
     case "wei": case "most": case "crypto": return { kind: command.kind };
     case "gp": return { kind: "gp", symbol: command.symbol, timeframe: command.args.timeframe, range: command.args.range };
@@ -71,6 +75,7 @@ export function emptyTerminalData(request: TerminalDataRequest, asOf: string, er
   switch (request.kind) {
     case "q": return { kind: "q", symbol: request.symbol, quote: null, asOf, error };
     case "des": return { kind: "des", symbol: request.symbol, asset: null, asOf, error };
+    case "fil": return { kind: "fil", symbol: request.symbol, cik: null, items: [], message: null, asOf, error };
     case "n": return { kind: "n", symbol: request.symbol ?? null, items: [], asOf, error };
     case "most": return { kind: "most", gainers: [], losers: [], active: [], listAt: null, asOf, error };
     case "gp": return { kind: "gp", symbol: request.symbol, timeframe: request.timeframe, range: request.range, bars: [], crosses: [], truncated: false, partial: false, feed: isCryptoPair(request.symbol) ? "crypto" : "iex", asOf, error };

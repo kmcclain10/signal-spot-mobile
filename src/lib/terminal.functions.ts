@@ -6,10 +6,16 @@ import { emptyTerminalData, terminalDataRequestSchema } from "@/lib/terminal-dat
 export const getTerminalData = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => terminalDataRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const [{ supabaseAdmin }, { iwmAlpaca }, { loadTerminalData }] = await Promise.all([
-      import("@/integrations/supabase/client.server"), import("@/lib/server/iwm-alpaca.server"), import("@/lib/server/terminal-data.server"),
-    ]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const now = new Date();
+    // SEC EDGAR is public and keyless; filings do not require an Alpaca connection.
+    if (data.kind === "fil") {
+      const { createSecFetcher, databaseTerminalCache, loadTerminalFilings } = await import("@/lib/server/terminal-macro.server");
+      return loadTerminalFilings(databaseTerminalCache(supabaseAdmin), createSecFetcher(), data.symbol, now);
+    }
+    const [{ iwmAlpaca }, { loadTerminalData }] = await Promise.all([
+      import("@/lib/server/iwm-alpaca.server"), import("@/lib/server/terminal-data.server"),
+    ]);
     let api: Awaited<ReturnType<typeof iwmAlpaca>>;
     try { api = await iwmAlpaca(supabaseAdmin, context.userId); }
     catch { return emptyTerminalData(data, now.toISOString(), "Connect an Alpaca paper account in Settings → Connections to load market data."); }

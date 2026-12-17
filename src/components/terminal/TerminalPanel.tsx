@@ -9,7 +9,7 @@ export type TerminalRun = { command: TerminalCommand; run: number };
 export type TerminalLoader = (request: TerminalDataRequest) => Promise<TerminalData>;
 type Props = { id: string; label: string; area: string; visible: boolean; activeSymbol: string; entry: TerminalRun | undefined; loadData: TerminalLoader; onCommand: (command: string) => void; tradeLink?: (symbol: string) => ReactNode };
 
-const LATER_STAGE: Partial<Record<TerminalCommand["kind"], number>> = { eco: 5, fil: 5, bt: 6 };
+const LATER_STAGE: Partial<Record<TerminalCommand["kind"], number>> = { eco: 5, bt: 6 };
 const etTime = (iso: string | null, withDate = false) => {
   if (!iso) return "—";
   const date = new Date(iso);
@@ -95,6 +95,23 @@ function DataView({ data, onCommand }: { data: TerminalData; onCommand: (command
         <p className="px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">Listing details from Alpaca. Sector and a business summary are not part of this source.</p>
       </div>;
     }
+    case "fil": return <div>
+      {data.cik && <p className="border-b px-3 py-2 text-[10px] text-muted-foreground">{data.symbol} · SEC CIK {data.cik} · LATEST {data.items.length} FILINGS</p>}
+      {data.message ? <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">{data.message}</p> : data.items.length ? <ul>
+        {data.items.map(item => {
+          const periodic = ["10-K", "10-Q", "8-K"].some(prefix => item.form.startsWith(prefix));
+          const insider = /^4(?:\/A)?$/.test(item.form);
+          return <li key={item.accession} className="border-b border-border px-3 py-2.5 last:border-0">
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[10px]">
+              <time className="num text-muted-foreground">{item.date}</time>
+              <span className={cn("font-semibold", !periodic && !insider && "text-muted-foreground")} style={insider ? { color: "var(--terminal-slow-average)" } : periodic ? { color: "var(--foreground)" } : undefined}>{item.form}</span>
+            </div>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.form} filing dated ${item.date} on SEC EDGAR`} className="mt-1 block break-words text-[11px] leading-snug text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{item.description}</a>
+          </li>;
+        })}
+      </ul> : <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No recent SEC filings were returned.</p>}
+      <p className="border-t px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">Official SEC EDGAR filing-index pages. Dates are the SEC filing dates.</p>
+    </div>;
     case "n": return data.items.length ? <ul>
       {data.items.map(item => <li key={item.id} className="border-b border-border px-3 py-2.5 last:border-0">
         <p className="text-[10px] text-muted-foreground"><span className="num">{etTime(item.at, true)} ET</span>{item.source && ` · ${item.source.toUpperCase()}`}</p>
@@ -148,9 +165,9 @@ export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, l
     </ul>
   </div>;
   else if (command.kind === "gp") body = <ChartPanel command={command} data={data} failed={query.isError} onCommand={onCommand} tradeLink={tradeLink} />;
-  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail={`Data connection arrives in Stage ${LATER_STAGE[command.kind] ?? 5}. No request has been sent.`} />;
+  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail={command.kind === "eco" ? "FRED economic data is not connected. No request has been sent." : `Data connection arrives in Stage ${LATER_STAGE[command.kind] ?? 6}. No request has been sent.`} />;
   else if (query.isError) body = <Message tall={tall} error title="REQUEST FAILED" detail="The request could not be completed. Check your connection and run the command again." />;
-  else if (!data) body = <Message tall={tall} title="LOADING…" detail="Requesting read-only market data." />;
+  else if (!data) body = <Message tall={tall} title="LOADING…" detail={request.kind === "fil" ? "Requesting official SEC EDGAR filings." : "Requesting read-only market data."} />;
   else if (data.error) body = <Message tall={tall} error title="NO DATA" detail={data.error} />;
   else body = <div className={cn("flex-1 overflow-auto", tall ? "max-h-[36rem] min-h-96 lg:min-h-[30rem]" : "min-h-64 lg:min-h-56")}><DataView data={data} onCommand={onCommand} /></div>;
 

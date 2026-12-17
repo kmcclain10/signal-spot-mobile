@@ -134,6 +134,13 @@
       "when": 1796868335377,
       "tag": "0018_scanner_preferences_policy_perf",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797542676968,
+      "tag": "0019_create_terminal_public_cache",
+      "breakpoints": true
     }
   ]
 }

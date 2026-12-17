@@ -63,7 +63,7 @@ describe("Terminal layout", () => {
     expect(within(screen.getByRole("region", { name: "OUTPUT / BACKTEST" })).getByText("COMMAND ERROR")).toBeInTheDocument();
   });
 
-  it("recalls submitted commands, requests chart bars and sends nothing for later-stage commands", () => {
+  it("recalls submitted commands and requests chart bars and SEC filings", () => {
     const { loadData } = renderTerminal();
     const input = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(input, { target: { value: "NVDA GP" } });
@@ -79,8 +79,13 @@ describe("Terminal layout", () => {
     expect(loadData).toHaveBeenCalledWith({ kind: "gp", symbol: "NVDA", timeframe: "1D", range: "1Y" });
     fireEvent.change(input, { target: { value: "NVDA FIL" } });
     fireEvent.submit(input.closest("form")!);
-    expect(within(screen.getByRole("region", { name: "OUTPUT / BACKTEST" })).getByText(/Stage 5\. No request has been sent/)).toBeInTheDocument();
-    expect(loadData).toHaveBeenCalledTimes(1);
+    expect(within(screen.getByRole("region", { name: "OUTPUT / BACKTEST" })).getByText("LOADING…")).toBeInTheDocument();
+    expect(loadData).toHaveBeenCalledTimes(2);
+    expect(loadData).toHaveBeenLastCalledWith({ kind: "fil", symbol: "NVDA" });
+    fireEvent.change(input, { target: { value: "ECO" } });
+    fireEvent.submit(input.closest("form")!);
+    expect(within(screen.getByRole("region", { name: "MARKETS" })).getByText("FRED economic data is not connected. No request has been sent.")).toBeInTheDocument();
+    expect(loadData).toHaveBeenCalledTimes(2);
   });
 
   it("offers only the ranges a timeframe supports and re-runs the chart from a chip", () => {
@@ -123,6 +128,21 @@ describe("Terminal layout", () => {
     expect(within(output).getByText("1,234,567")).toBeInTheDocument();
     expect(loadData).toHaveBeenLastCalledWith({ kind: "q", symbol: "SPY" });
     expect(within(screen.getByRole("region", { name: "MARKETS" })).getByText("S&P 500")).toBeInTheDocument();
+  });
+
+  it("renders official SEC filing links and a no-filings message", async () => {
+    const loadData = vi.fn(async (request: TerminalDataRequest): Promise<TerminalData> => request.kind === "fil" && request.symbol === "AAPL"
+      ? { kind: "fil", symbol: "AAPL", cik: "0000320193", message: null, items: [{ accession: "0000320193-26-000001", date: "2026-12-01", form: "10-K", description: "Annual report", url: "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm" }], asOf: "2026-12-17T21:00:00Z", error: null }
+      : { kind: "fil", symbol: "SPY", cik: null, message: "NO SEC FILINGS FOR THIS SYMBOL", items: [], asOf: "2026-12-17T21:00:00Z", error: null });
+    renderTerminal({ loadData });
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: "AAPL FIL" } });
+    fireEvent.submit(input.closest("form")!);
+    const output = screen.getByRole("region", { name: "OUTPUT / BACKTEST" });
+    expect(await within(output).findByRole("link", { name: "10-K filing dated 2026-12-01 on SEC EDGAR" })).toHaveAttribute("href", "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/0000320193-26-000001-index.htm");
+    fireEvent.change(input, { target: { value: "SPY FIL" } });
+    fireEvent.submit(input.closest("form")!);
+    expect(await within(output).findByText("NO SEC FILINGS FOR THIS SYMBOL")).toBeInTheDocument();
   });
 
   it("shows a data-source message instead of invented values", async () => {
