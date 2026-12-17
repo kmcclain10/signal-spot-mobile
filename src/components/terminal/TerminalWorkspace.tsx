@@ -7,6 +7,7 @@ import {
   type TerminalCommand,
   type TerminalPanel,
 } from "@/lib/terminal-commands";
+import { BACKTEST_DEFAULT_COSTS, type BacktestCosts } from "@/lib/terminal-backtest";
 import { cn } from "@/lib/utils";
 import { TerminalPanel as PanelView, type TerminalLoader, type TerminalRun } from "./TerminalPanel";
 
@@ -33,6 +34,8 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData, tr
   const [runs, setRuns] = useState<Partial<Record<TerminalPanel, TerminalRun>>>({});
   const [activeSymbol, setActiveSymbol] = useState("SPY");
   const [clock, setClock] = useState<{ time: string; status: ReturnType<typeof marketStatus> } | null>(null);
+  const [costs, setCosts] = useState<BacktestCosts>(BACKTEST_DEFAULT_COSTS);
+  const runCount = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -66,7 +69,9 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData, tr
     if (result.kind !== "error" && "symbol" in result && result.symbol) setActiveSymbol(result.symbol);
     const target = result.kind === "error" ? "output" : terminalPanelForCommand(result);
     // Each panel keeps its own last command, so a quote in Output leaves Markets and News in place.
-    setRuns(current => ({ ...current, [target]: { command: result, run: (current[target]?.run ?? 0) + 1 } }));
+    // A backtest also fills Chart with its equity curve; the shared run number makes both panels use one request.
+    const entry = { command: result, run: ++runCount.current };
+    setRuns(current => ({ ...current, [target]: entry, ...(result.kind === "bt" ? { chart: entry } : {}) }));
     onPanelChange(target);
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(commands)); } catch { /* No storage needed to use the page. */ }
   }
@@ -117,12 +122,12 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData, tr
     </div>
 
     <p role="status" aria-live="polite" className={cn("py-3 text-[10px] leading-relaxed", parsed?.kind === "error" ? "text-loss" : "text-muted-foreground")}>
-      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · GP, Q, DES, N, WEI, MOST, CRYPTO AND FIL LOAD READ-ONLY DATA."}
+      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · GP, Q, DES, N, WEI, MOST, CRYPTO, FIL AND BT USE READ-ONLY DATA."}
     </p>
     <div className="grid min-w-0 gap-3 lg:grid-cols-12">
-      {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} tradeLink={tradeLink} />)}
+      {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} tradeLink={tradeLink} costs={costs} onCosts={setCosts} />)}
     </div>
     <p className="mt-4 border-t py-3 text-[10px] leading-relaxed text-muted-foreground">DATA: ALPACA · FRED · SEC EDGAR — READ-ONLY, NO ORDERS ARE PLACED FROM THIS PAGE</p>
-    <p className="text-[10px] text-muted-foreground">Charts, quotes, listings, news, movers and crypto come from Alpaca market data. FIL loads official SEC EDGAR filings. FRED economic data is not connected, and backtests arrive in Stage 6.</p>
+    <p className="text-[10px] text-muted-foreground">Charts, quotes, listings, news, movers and crypto come from Alpaca market data. FIL loads official SEC EDGAR filings. BT runs hypothetical backtests on daily bars; they are never saved or shown in Performance or Signals. FRED economic data is not connected.</p>
   </section>;
 }

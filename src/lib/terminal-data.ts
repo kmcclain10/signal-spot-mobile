@@ -1,7 +1,8 @@
 /** Client-safe Terminal data contracts and pure mappers from Alpaca payloads. No I/O. */
 import { z } from "zod";
 import { crossOver, crossUnder } from "./pulse-bots/indicators";
-import { TERMINAL_RANGES, TERMINAL_TIMEFRAMES, parseTerminalCommand, type TerminalExecutableCommand, type TerminalRange, type TerminalTimeframe } from "./terminal-commands";
+import { BACKTEST_DEFAULT_COSTS, BACKTEST_MAX_COST_PCT, type BacktestBar, type BacktestCosts, type BacktestResult } from "./terminal-backtest";
+import { TERMINAL_BACKTEST_RULES, TERMINAL_RANGES, TERMINAL_TIMEFRAMES, parseTerminalCommand, type TerminalBacktestRule, type TerminalExecutableCommand, type TerminalRange, type TerminalTimeframe } from "./terminal-commands";
 
 /** US-listed ETFs used as stand-ins; these are proxies, not the indexes themselves. */
 export const TERMINAL_WEI = [
@@ -21,6 +22,7 @@ export const TERMINAL_WEI = [
 export const TERMINAL_CRYPTO = ["BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD", "DOGE/USD", "AVAX/USD", "LINK/USD", "LTC/USD"] as const;
 
 const symbol = z.string().regex(/^(?:[A-Z]{1,6}(?:\.[A-Z]{1,6})?|[A-Z]{1,6}\/[A-Z]{1,6})$/);
+const costPct = z.number().min(0).max(BACKTEST_MAX_COST_PCT);
 export const terminalDataRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("q"), symbol }),
   z.object({ kind: z.literal("des"), symbol }),
@@ -30,6 +32,7 @@ export const terminalDataRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("most") }),
   z.object({ kind: z.literal("crypto") }),
   z.object({ kind: z.literal("gp"), symbol, timeframe: z.enum(TERMINAL_TIMEFRAMES), range: z.enum(TERMINAL_RANGES) }),
+  z.object({ kind: z.literal("bt"), symbol, rule: z.enum(TERMINAL_BACKTEST_RULES), years: z.number().int().min(1).max(10), feePct: costPct, slippagePct: costPct }),
 ]);
 export type TerminalDataRequest = z.infer<typeof terminalDataRequestSchema>;
 export type AlpacaTerminalDataRequest = Exclude<TerminalDataRequest, { kind: "fil" }>;
@@ -53,6 +56,7 @@ export type TerminalData = Meta & (
   | { kind: "n"; symbol: string | null; items: TerminalNewsItem[] }
   | { kind: "wei" | "crypto"; rows: TerminalRow[] }
   | { kind: "gp"; symbol: string; timeframe: TerminalTimeframe; range: TerminalRange; bars: TerminalBar[]; crosses: TerminalCross[]; truncated: boolean; partial: boolean; feed: TerminalFeed }
+  | { kind: "bt"; symbol: string; rule: TerminalBacktestRule; years: number; feePct: number; slippagePct: number; result: BacktestResult | null; truncated: boolean; feed: TerminalFeed }
   | { kind: "most"; gainers: TerminalRow[]; losers: TerminalRow[]; active: TerminalActive[]; listAt: string | null }
 );
 
@@ -60,12 +64,13 @@ type Raw = Record<string, any> | null | undefined;
 export const isCryptoPair = (value: string) => value.includes("/");
 
 /** Maps a parsed command to a data request, or null when a later stage supplies its data. */
-export function terminalDataRequest(command: TerminalExecutableCommand): TerminalDataRequest | null {
+export function terminalDataRequest(command: TerminalExecutableCommand, costs: BacktestCosts = BACKTEST_DEFAULT_COSTS): TerminalDataRequest | null {
   switch (command.kind) {
     case "q": case "des": case "fil": return { kind: command.kind, symbol: command.symbol };
     case "n": return command.symbol ? { kind: "n", symbol: command.symbol } : { kind: "n" };
     case "wei": case "most": case "crypto": return { kind: command.kind };
     case "gp": return { kind: "gp", symbol: command.symbol, timeframe: command.args.timeframe, range: command.args.range };
+    case "bt": return { kind: "bt", symbol: command.symbol, rule: command.args.rule, years: command.args.years, feePct: costs.feePct, slippagePct: costs.slippagePct };
     default: return null;
   }
 }
@@ -79,6 +84,7 @@ export function emptyTerminalData(request: TerminalDataRequest, asOf: string, er
     case "n": return { kind: "n", symbol: request.symbol ?? null, items: [], asOf, error };
     case "most": return { kind: "most", gainers: [], losers: [], active: [], listAt: null, asOf, error };
     case "gp": return { kind: "gp", symbol: request.symbol, timeframe: request.timeframe, range: request.range, bars: [], crosses: [], truncated: false, partial: false, feed: isCryptoPair(request.symbol) ? "crypto" : "iex", asOf, error };
+    case "bt": return { kind: "bt", symbol: request.symbol, rule: request.rule, years: request.years, feePct: request.feePct, slippagePct: request.slippagePct, result: null, truncated: false, feed: isCryptoPair(request.symbol) ? "crypto" : "iex", asOf, error };
     default: return { kind: request.kind, rows: [], asOf, error };
   }
 }
@@ -186,4 +192,21 @@ export function chartSeries(raw: Raw[], timeframe: TerminalTimeframe, crypto: bo
   });
   // No bar before the range means the source's history begins inside it.
   return { bars, crosses, partial: rows.length > 0 && rows[0].ms >= from.getTime() };
+}
+
+/** The calendar day a daily bar belongs to: New York for stocks, UTC for crypto. */
+export const barDay = (ms: number, crypto: boolean) => crypto ? new Date(ms).toISOString().slice(0, 10) : etDay.format(ms);
+
+/** Valid daily bars for the backtester, strictly ascending and stamped with their calendar day. */
+export function backtestBars(raw: Raw[], crypto: boolean): BacktestBar[] {
+  const bars: BacktestBar[] = [];
+  for (const item of raw) {
+    const ms = Date.parse(text(item?.t));
+    const o = positive(item?.o), h = positive(item?.h), l = positive(item?.l), c = positive(item?.c);
+    if (!Number.isFinite(ms) || o === null || h === null || l === null || c === null) continue;
+    const t = barDay(ms, crypto);
+    if (bars.length && t <= bars[bars.length - 1].t) continue;
+    bars.push({ t, o, h, l, c });
+  }
+  return bars;
 }

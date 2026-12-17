@@ -1,9 +1,12 @@
-import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, chartRanges, chartSeries, chartWindow, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type AlpacaTerminalDataRequest, type TerminalData, type TerminalFeed } from "@/lib/terminal-data";
+import { runBacktest } from "@/lib/terminal-backtest";
+import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, backtestBars, barDay, chartRanges, chartSeries, chartWindow, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type AlpacaTerminalDataRequest, type TerminalData, type TerminalFeed } from "@/lib/terminal-data";
 
 /** Read-only fetcher: the Terminal is only ever handed GET access, so it cannot submit or cancel orders. */
 export type TerminalGet = (path: string, marketData: boolean) => Promise<any>;
 const MAX_BAR_PAGES = 8;
 const SIP_DELAY_MS = 16 * 60_000;
+/** Calendar days fetched before a backtest so 200 trading days of warm-up exist. */
+const BACKTEST_WARMUP_DAYS = 320;
 type BarWindow = ReturnType<typeof chartWindow>;
 
 /** Pages one stretch of bars, oldest first. `more` means the page allowance ran out before the stretch ended. */
@@ -25,7 +28,7 @@ async function barPages(get: TerminalGet, path: string, params: Record<string, s
  * volume and the longest history; intraday bars stay on IEX to match the quote. Intraday pages are small, so a long
  * span is split into stretches that load side by side.
  */
-async function loadBars(get: TerminalGet, symbol: string, crypto: boolean, window: BarWindow, now: Date): Promise<{ raw: any[]; truncated: boolean; feed: TerminalFeed }> {
+async function loadBars(get: TerminalGet, symbol: string, crypto: boolean, window: BarWindow, now: Date, adjustment: "split" | "all" = "split"): Promise<{ raw: any[]; truncated: boolean; feed: TerminalFeed }> {
   const base = { timeframe: window.alpacaTimeframe, limit: "10000", sort: "asc" };
   const span = (start: Date, end: Date) => ({ ...base, start: start.toISOString(), end: end.toISOString() });
   if (crypto) {
@@ -33,7 +36,7 @@ async function loadBars(get: TerminalGet, symbol: string, crypto: boolean, windo
     return { raw, truncated: more, feed: "crypto" };
   }
   const path = `/v2/stocks/${encodeURIComponent(symbol)}/bars`;
-  const stock = (feed: "sip" | "iex", start: Date, end: Date) => barPages(get, path, { ...span(start, end), feed, adjustment: "split" }, result => result?.bars);
+  const stock = (feed: "sip" | "iex", start: Date, end: Date) => barPages(get, path, { ...span(start, end), feed, adjustment }, result => result?.bars);
   if (window.daily) {
     try {
       const { raw, more } = await stock("sip", window.start, new Date(now.getTime() - SIP_DELAY_MS));
@@ -92,6 +95,19 @@ export async function loadTerminalData(get: TerminalGet, request: AlpacaTerminal
         const series = chartSeries(raw, request.timeframe, crypto, window.from);
         if (!series.bars.length) return fail(`No price history is available for ${request.symbol} at ${request.timeframe} over ${request.range}.`);
         return { kind: "gp", symbol: request.symbol, timeframe: request.timeframe, range: request.range, ...series, truncated, feed, asOf, error: null };
+      }
+      case "bt": {
+        // Daily bars adjusted for splits and dividends, plus extra days so the 200-bar average exists at the first tested bar.
+        const crypto = isCryptoPair(request.symbol);
+        const from = new Date(now);
+        from.setUTCFullYear(from.getUTCFullYear() - request.years);
+        const window = { alpacaTimeframe: "1Day", daily: true, from, start: new Date(from.getTime() - BACKTEST_WARMUP_DAYS * 86_400_000) };
+        const { raw, truncated, feed } = await loadBars(get, request.symbol, crypto, window, now, "all");
+        const bars = backtestBars(raw, crypto), fromDay = barDay(from.getTime(), crypto);
+        const startIndex = bars.findIndex(bar => bar.t >= fromDay);
+        const result = startIndex < 0 ? null : runBacktest(bars, request.rule, { feePct: request.feePct, slippagePct: request.slippagePct }, startIndex, crypto ? 365 : 252);
+        if (!result) return fail(`Not enough daily price history for ${request.symbol} to backtest ${request.rule}.`);
+        return { kind: "bt", symbol: request.symbol, rule: request.rule, years: request.years, feePct: request.feePct, slippagePct: request.slippagePct, result, truncated, feed, asOf, error: null };
       }
       case "most": {
         const [movers, active] = await Promise.all([

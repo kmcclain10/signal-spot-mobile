@@ -3,7 +3,7 @@ import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSerie
 import type { TerminalBar, TerminalCross } from "@/lib/terminal-data";
 
 /** The chart draws on a canvas, which needs plain rgb values rather than theme tokens. */
-function tokenColor(scope: HTMLElement, token: string, fallback: string, alpha = 1) {
+export function tokenColor(scope: HTMLElement, token: string, fallback: string, alpha = 1) {
   const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   if (!ctx) return fallback;
   ctx.fillStyle = fallback;

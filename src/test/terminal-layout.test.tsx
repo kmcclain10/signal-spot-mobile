@@ -4,8 +4,12 @@ import type { ComponentProps } from "react";
 import { createRouter } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TerminalWorkspace } from "@/components/terminal/TerminalWorkspace";
+import { runBacktest } from "@/lib/terminal-backtest";
 import type { TerminalData, TerminalDataRequest } from "@/lib/terminal-data";
 import { routeTree } from "@/routeTree.gen";
+
+// The equity chart draws on a canvas, which the test browser does not provide.
+vi.mock("@/components/terminal/BacktestChart", () => ({ default: ({ splitTime }: { splitTime: string }) => <div data-testid="equity-curve">{splitTime}</div> }));
 
 const pending = () => new Promise<never>(() => {});
 function renderTerminal(props: Partial<ComponentProps<typeof TerminalWorkspace>> = {}) {
@@ -143,6 +147,32 @@ describe("Terminal layout", () => {
     fireEvent.change(input, { target: { value: "SPY FIL" } });
     fireEvent.submit(input.closest("form")!);
     expect(await within(output).findByText("NO SEC FILINGS FOR THIS SYMBOL")).toBeInTheDocument();
+  });
+
+  it("shows backtest results with out-of-sample highlighted, warnings, the disclaimer and adjustable costs", async () => {
+    const bars = Array.from({ length: 160 }, (_, i) => { const c = 100 + Math.sin(i / 5) * 20 + i * 0.1; return { t: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), o: c, h: c + 1, l: c - 1, c }; });
+    const loadData = vi.fn(async (request: TerminalDataRequest): Promise<TerminalData> => {
+      if (request.kind !== "bt") throw new Error("unexpected request");
+      return { ...request, result: runBacktest(bars, request.rule, request), truncated: false, feed: "sip", asOf: "2026-12-17T21:00:00Z", error: null };
+    });
+    renderTerminal({ loadData });
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: "NVDA BT EMA9_20 5" } });
+    fireEvent.submit(input.closest("form")!);
+    const output = screen.getByRole("region", { name: "OUTPUT / BACKTEST" });
+    expect(await within(output).findByText("OUT-OF-SAMPLE — THE RESULT THAT MATTERS")).toBeInTheDocument();
+    expect(within(output).getAllByRole("table")).toHaveLength(3);
+    expect(within(output).getByText(/too few trades to trust/)).toBeInTheDocument();
+    expect(within(output).getByText("Hypothetical results on historical data, including assumed costs. Not a prediction or investment advice.")).toBeInTheDocument();
+    expect(await within(screen.getByRole("region", { name: "CHART" })).findByTestId("equity-curve")).toBeInTheDocument();
+    expect(loadData).toHaveBeenCalledTimes(1); // Output and Chart share one request
+    expect(loadData).toHaveBeenCalledWith({ kind: "bt", symbol: "NVDA", rule: "EMA9_20", years: 5, feePct: 0.05, slippagePct: 0.05 });
+    fireEvent.change(within(output).getByLabelText("FEE % PER SIDE"), { target: { value: "9" } });
+    expect(within(output).getByRole("button", { name: "RE-RUN" })).toBeDisabled();
+    fireEvent.change(within(output).getByLabelText("FEE % PER SIDE"), { target: { value: "0.2" } });
+    fireEvent.click(within(output).getByRole("button", { name: "RE-RUN" }));
+    expect(loadData).toHaveBeenLastCalledWith({ kind: "bt", symbol: "NVDA", rule: "EMA9_20", years: 5, feePct: 0.2, slippagePct: 0.05 });
+    expect(await within(output).findByText("Charged on every entry and exit: 0.25% per side in this run.")).toBeInTheDocument();
   });
 
   it("shows a data-source message instead of invented values", async () => {

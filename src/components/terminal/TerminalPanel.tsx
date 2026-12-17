@@ -2,14 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { TERMINAL_HELP, type TerminalCommand } from "@/lib/terminal-commands";
 import { terminalDataRequest, type TerminalData, type TerminalDataRequest, type TerminalQuote, type TerminalRow } from "@/lib/terminal-data";
+import type { BacktestCosts } from "@/lib/terminal-backtest";
 import { cn } from "@/lib/utils";
+import { BacktestCurve, BacktestTable } from "./BacktestPanel";
 import { ChartPanel } from "./ChartPanel";
 
 export type TerminalRun = { command: TerminalCommand; run: number };
 export type TerminalLoader = (request: TerminalDataRequest) => Promise<TerminalData>;
-type Props = { id: string; label: string; area: string; visible: boolean; activeSymbol: string; entry: TerminalRun | undefined; loadData: TerminalLoader; onCommand: (command: string) => void; tradeLink?: (symbol: string) => ReactNode };
+type Props = { id: string; label: string; area: string; visible: boolean; activeSymbol: string; entry: TerminalRun | undefined; loadData: TerminalLoader; onCommand: (command: string) => void; tradeLink?: (symbol: string) => ReactNode; costs: BacktestCosts; onCosts: (costs: BacktestCosts) => void };
 
-const LATER_STAGE: Partial<Record<TerminalCommand["kind"], number>> = { eco: 5, bt: 6 };
 const etTime = (iso: string | null, withDate = false) => {
   if (!iso) return "—";
   const date = new Date(iso);
@@ -73,7 +74,7 @@ function Quote({ quote }: { quote: TerminalQuote }) {
   </div>;
 }
 
-function DataView({ data, onCommand }: { data: TerminalData; onCommand: (command: string) => void }) {
+function DataView({ data, onCommand, onCosts }: { data: TerminalData; onCommand: (command: string) => void; onCosts: (costs: BacktestCosts) => void }) {
   switch (data.kind) {
     case "q": return data.quote ? <Quote quote={data.quote} /> : null;
     case "des": {
@@ -127,6 +128,7 @@ function DataView({ data, onCommand }: { data: TerminalData; onCommand: (command
     case "crypto": return <div><Rows title="CRYPTO / USD" rows={data.rows} onCommand={onCommand} />
       <p className="px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">Change vs. the prior UTC day's close. Tap a row for its quote.</p></div>;
     case "gp": return null; // drawn by ChartPanel
+    case "bt": return <BacktestTable data={data} onCosts={onCosts} />;
     case "most": return <div>
       <Rows title="TOP GAINERS" rows={data.gainers} onCommand={onCommand} />
       <Rows title="TOP LOSERS" rows={data.losers} onCommand={onCommand} />
@@ -143,9 +145,9 @@ function DataView({ data, onCommand }: { data: TerminalData; onCommand: (command
   }
 }
 
-export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, loadData, onCommand, tradeLink }: Props) {
+export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, loadData, onCommand, tradeLink, costs, onCosts }: Props) {
   const command = entry?.command;
-  const request = command && command.kind !== "error" ? terminalDataRequest(command) : null;
+  const request = command && command.kind !== "error" ? terminalDataRequest(command, costs) : null;
   const query = useQuery({ queryKey: ["terminal-data", request, entry?.run ?? 0], queryFn: () => loadData(request!), enabled: !!request, staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false });
   const data = request ? query.data : undefined;
   const subject = request ? ("symbol" in request && request.symbol ? request.symbol : request.kind === "n" ? "MARKET" : request.kind.toUpperCase()) : activeSymbol;
@@ -165,11 +167,12 @@ export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, l
     </ul>
   </div>;
   else if (command.kind === "gp") body = <ChartPanel command={command} data={data} failed={query.isError} onCommand={onCommand} tradeLink={tradeLink} />;
-  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail={command.kind === "eco" ? "FRED economic data is not connected. No request has been sent." : `Data connection arrives in Stage ${LATER_STAGE[command.kind] ?? 6}. No request has been sent.`} />;
+  else if (command.kind === "bt" && id === "chart") body = <BacktestCurve data={data} failed={query.isError} />;
+  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail="FRED economic data is not connected. No request has been sent." />;
   else if (query.isError) body = <Message tall={tall} error title="REQUEST FAILED" detail="The request could not be completed. Check your connection and run the command again." />;
-  else if (!data) body = <Message tall={tall} title="LOADING…" detail={request.kind === "fil" ? "Requesting official SEC EDGAR filings." : "Requesting read-only market data."} />;
+  else if (!data) body = <Message tall={tall} title="LOADING…" detail={request.kind === "fil" ? "Requesting official SEC EDGAR filings." : request.kind === "bt" ? "Running a hypothetical backtest on daily bars." : "Requesting read-only market data."} />;
   else if (data.error) body = <Message tall={tall} error title="NO DATA" detail={data.error} />;
-  else body = <div className={cn("flex-1 overflow-auto", tall ? "max-h-[36rem] min-h-96 lg:min-h-[30rem]" : "min-h-64 lg:min-h-56")}><DataView data={data} onCommand={onCommand} /></div>;
+  else body = <div className={cn("flex-1 overflow-auto", tall ? "max-h-[36rem] min-h-96 lg:min-h-[30rem]" : "min-h-64 lg:min-h-56")}><DataView data={data} onCommand={onCommand} onCosts={onCosts} /></div>;
 
   return <section id={`terminal-panel-${id}`} aria-label={label} aria-busy={!!request && query.isFetching} className={cn("min-w-0 flex-col border border-border bg-background", area, visible ? "flex" : "hidden lg:flex")}>
     <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2 text-[10px]">

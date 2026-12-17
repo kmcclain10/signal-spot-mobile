@@ -19,7 +19,8 @@ describe("Terminal data requests", () => {
     expect(request("CRYPTO")).toEqual({ kind: "crypto" });
     expect(request("nvda gp 1w 5y")).toEqual({ kind: "gp", symbol: "NVDA", timeframe: "1W", range: "5Y" });
     expect(request("BTC/USD")).toEqual({ kind: "gp", symbol: "BTC/USD", timeframe: "1D", range: "1Y" });
-    for (const later of ["ECO", "NVDA BT EMA9_20", "HELP"]) expect(request(later)).toBeNull();
+    expect(request("nvda bt ema9_20 3")).toEqual({ kind: "bt", symbol: "NVDA", rule: "EMA9_20", years: 3, feePct: 0.05, slippagePct: 0.05 });
+    for (const later of ["ECO", "HELP"]) expect(request(later)).toBeNull();
   });
 
   it("rejects symbols that could alter a request path", () => {
@@ -110,6 +111,31 @@ describe("Terminal chart series", () => {
 });
 
 describe("Terminal data loader", () => {
+  it("backtests daily bars adjusted for splits and dividends and reports short history", async () => {
+    // 400 daily bars ending today: a rise, then a fall.
+    const bars = Array.from({ length: 400 }, (_, i) => { const c = i < 250 ? 100 + i : 350 - (i - 250); return { t: new Date(NOW.getTime() - (399 - i) * 86_400_000).toISOString(), o: c, h: c + 1, l: c - 1, c, v: 10 }; });
+    const get = vi.fn(async (_path: string, _marketData: boolean) => ({ bars }));
+    const result = await loadTerminalData(get, { kind: "bt", symbol: "AAPL", rule: "EMA9_20", years: 1, feePct: 0.05, slippagePct: 0.05 }, NOW);
+    expect(get).toHaveBeenCalledTimes(1);
+    const params = new URLSearchParams(get.mock.calls[0][0].split("?")[1]);
+    expect(get.mock.calls[0][0]).toMatch(/^\/v2\/stocks\/AAPL\/bars\?/);
+    expect(Object.fromEntries(params)).toMatchObject({ timeframe: "1Day", adjustment: "all", feed: "sip" });
+    expect(Date.parse(params.get("start")!)).toBeLessThan(Date.parse("2025-12-15T21:00:00Z") - 300 * 86_400_000);
+    if (result.kind !== "bt" || !result.result) throw new Error("expected a backtest");
+    const { inSample, outOfSample, full } = result.result.periods;
+    expect(full.from).toBe("2025-12-15");
+    expect(inSample.bars + outOfSample.bars).toBe(full.bars);
+    expect(result.result.partial).toBe(false);
+    expect(full.buyHold.totalReturn).toBeCloseTo((bars[399].c / bars[399 - 365].c) * 0.999 - 1, 10);
+
+    const ten = await loadTerminalData(get, { kind: "bt", symbol: "AAPL", rule: "SMA50_200", years: 10, feePct: 0, slippagePct: 0 }, NOW);
+    expect(ten).toMatchObject({ kind: "bt", error: null, result: { partial: true } });
+    const short = await loadTerminalData(vi.fn(async (_path: string, _marketData: boolean) => ({ bars: bars.slice(0, 210) })), { kind: "bt", symbol: "AAPL", rule: "SMA50_200", years: 10, feePct: 0, slippagePct: 0 }, NOW);
+    expect(short).toMatchObject({ kind: "bt", result: null, error: "Not enough daily price history for AAPL to backtest SMA50_200." });
+    expect(terminalDataRequestSchema.safeParse({ kind: "bt", symbol: "AAPL", rule: "EMA9_20", years: 11, feePct: 0, slippagePct: 0 }).success).toBe(false);
+    expect(terminalDataRequestSchema.safeParse({ kind: "bt", symbol: "AAPL", rule: "EMA9_20", years: 1, feePct: 5, slippagePct: 0 }).success).toBe(false);
+  });
+
   it("loads daily bars from the delayed consolidated tape, following every page, and crypto pairs from the crypto feed", async () => {
     const pages = [{ bars: [{ t: "2026-12-14T05:00:00Z", o: 10, h: 12, l: 9, c: 11, v: 50 }], next_page_token: "abc" }, { bars: [{ t: "2026-12-15T05:00:00Z", o: 11, h: 13, l: 10, c: 12, v: 60 }] }];
     const get = vi.fn(async (_path: string, _marketData: boolean) => pages.shift());

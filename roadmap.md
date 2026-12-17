@@ -6,7 +6,8 @@
 - [x] Stage 4 — GP candlestick chart with SMA 50/200, golden/death cross marks, volume pane, crosshair legend, timeframe/range chips limited to what the parser accepts, crypto pairs and a Trade desk link. Verified signed-in with real data on desktop, 390px and 320px; 1H 2Y reaches the present. Daily/weekly use the 15-minute-delayed consolidated tape with IEX fallback; intraday stays on IEX. No order paths.
 - [x] Stage 5 FIL — authenticated SEC EDGAR filings with service-only ticker/submission caching, confirmed contact identity, throttled reads, 20 official links and ETF/crypto handling; FRED intentionally not connected.
 - [ ] Stage 5 ECO — deferred when the owner chose filings only; requires a future FRED connection and separate approval.
-- [ ] Stages 6–7 — await owner approval before adding backtesting and the final safety audit.
+- [x] Stage 6 BT — pure long-only daily backtester (SMA50_200, EMA9_20, RSI30_70, PRICE_SMA200) with next-open fills, adjustable fee and slippage on both sides, warm-up skip, 70/30 in-sample/out-of-sample split and buy & hold benchmark; results table with out-of-sample highlighted, warnings, equity curve with boundary line and fills. Verified signed-in with real SPY, NVDA, AAPL and BTC/USD history on desktop, 390px and 320px. Hypothetical results are never saved or shown in Performance or Signals; GET-only, no order paths.
+- [ ] Stage 7 — final safety and verification pass awaits owner approval.
 
 # Public automation guide
 - [x] Add /automation with options, account control, API-key setup, paper/live limits, risk, permissions and current Alpaca sources.
