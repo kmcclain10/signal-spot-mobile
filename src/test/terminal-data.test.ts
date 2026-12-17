@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseTerminalCommand, type TerminalExecutableCommand } from "@/lib/terminal-commands";
-import { TERMINAL_CRYPTO, TERMINAL_WEI, newsItems, snapshotQuote, snapshotRow, terminalDataRequest, terminalDataRequestSchema } from "@/lib/terminal-data";
+import { TERMINAL_CRYPTO, TERMINAL_WEI, chartRanges, chartSeries, chartWindow, sma, newsItems, snapshotQuote, snapshotRow, terminalDataRequest, terminalDataRequestSchema } from "@/lib/terminal-data";
 import { loadTerminalData } from "@/lib/server/terminal-data.server";
 
 const NOW = new Date("2026-12-15T21:00:00Z");
@@ -16,7 +16,9 @@ describe("Terminal data requests", () => {
     expect(request("WEI")).toEqual({ kind: "wei" });
     expect(request("MOST")).toEqual({ kind: "most" });
     expect(request("CRYPTO")).toEqual({ kind: "crypto" });
-    for (const later of ["NVDA GP", "AAPL FIL", "ECO", "NVDA BT EMA9_20", "HELP"]) expect(request(later)).toBeNull();
+    expect(request("nvda gp 1w 5y")).toEqual({ kind: "gp", symbol: "NVDA", timeframe: "1W", range: "5Y" });
+    expect(request("BTC/USD")).toEqual({ kind: "gp", symbol: "BTC/USD", timeframe: "1D", range: "1Y" });
+    for (const later of ["AAPL FIL", "ECO", "NVDA BT EMA9_20", "HELP"]) expect(request(later)).toBeNull();
   });
 
   it("rejects symbols that could alter a request path", () => {
@@ -52,7 +54,106 @@ describe("Terminal data mapping", () => {
   });
 });
 
+describe("Terminal chart series", () => {
+  const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i, 5)).toISOString();
+  const bar = (i: number, c: number) => ({ t: day(i), o: c, h: c + 1, l: c - 1, c, v: 100 + i });
+
+  it("offers exactly the ranges the command grammar accepts", () => {
+    expect(chartRanges("1D")).toEqual(["1M", "6M", "1Y", "2Y", "5Y", "10Y"]);
+    expect(chartRanges("1W")).toEqual(["1M", "6M", "1Y", "2Y", "5Y", "10Y"]);
+    expect(chartRanges("1H")).toEqual(["1M", "6M", "1Y", "2Y"]);
+    expect(chartRanges("15M")).toEqual(["1M"]);
+    expect(chartRanges("5M")).toEqual(["1M"]);
+  });
+
+  it("starts the visible range at the requested span and fetches earlier bars only to warm up the averages", () => {
+    const window = chartWindow("1D", "1Y", NOW);
+    expect(window.alpacaTimeframe).toBe("1Day");
+    expect(window.from.toISOString()).toBe("2025-12-15T21:00:00.000Z");
+    expect(window.start.getTime()).toBeLessThan(window.from.getTime() - 280 * 86_400_000);
+    expect(chartWindow("5M", "1M", NOW).alpacaTimeframe).toBe("5Min");
+  });
+
+  it("averages only once enough bars exist", () => {
+    const values = sma([1, 2, 3, 4, 5], 3);
+    expect(values.slice(0, 2).every(Number.isNaN)).toBe(true);
+    expect(values.slice(2)).toEqual([2, 3, 4]);
+  });
+
+  it("marks golden and death crosses and trims the warm-up bars", () => {
+    // 200 flat bars, a rally that lifts SMA50 above SMA200, then a slide that drops it back below.
+    const closes = [...Array.from({ length: 200 }, () => 100), ...Array.from({ length: 60 }, (_, i) => 101 + i), ...Array.from({ length: 200 }, (_, i) => 160 - i * 0.7)];
+    const raw = closes.map((c, i) => bar(i, c));
+    const { bars, crosses, partial } = chartSeries(raw, "1D", false, new Date(day(150)));
+    expect(partial).toBe(false);
+    expect(chartSeries(raw, "1D", false, new Date(0)).partial).toBe(true);
+    expect(bars).toHaveLength(closes.length - 150);
+    expect(bars[0]).toMatchObject({ time: "2026-05-31", sma200: null });
+    expect(bars[0].sma50).toBe(100);
+    expect(bars[49].sma200).toBe(100);
+    expect(crosses.map(cross => cross.kind)).toEqual(["golden", "death"]);
+    expect(crosses[0].time).toBe(bars[50].time);
+    const death = bars.findIndex(item => item.time === crosses[1].time);
+    expect(bars[death].sma50!).toBeLessThan(bars[death].sma200!);
+    expect(bars[death - 1].sma50!).toBeGreaterThanOrEqual(bars[death - 1].sma200!);
+  });
+
+  it("drops unusable bars, dates crypto days in UTC and stamps intraday bars in seconds", () => {
+    const raw = [{ t: "2026-12-14T00:00:00Z", o: 1, h: 2, l: 1, c: 2, v: 5 }, { t: "2026-12-14T00:00:00Z", o: 9, h: 9, l: 9, c: 9, v: 9 }, { t: "bad", o: 1, h: 1, l: 1, c: 1 }, { t: "2026-12-15T00:00:00Z", o: 2, h: 3, l: 0, c: 2 }, { t: "2026-12-16T00:00:00Z", o: 2, h: 3, l: 2, c: 3 }];
+    const crypto = chartSeries(raw, "1D", true, new Date(0));
+    expect(crypto.bars.map(item => item.time)).toEqual(["2026-12-14", "2026-12-16"]);
+    expect(crypto.bars[1]).toMatchObject({ volume: 0, sma50: null, sma200: null });
+    expect(chartSeries(raw, "1D", false, new Date(0)).bars[0].time).toBe("2026-12-13");
+    expect(chartSeries(raw, "5M", false, new Date(0)).bars[0].time).toBe(Date.parse("2026-12-14T00:00:00Z") / 1000);
+  });
+});
+
 describe("Terminal data loader", () => {
+  it("loads daily bars from the delayed consolidated tape, following every page, and crypto pairs from the crypto feed", async () => {
+    const pages = [{ bars: [{ t: "2026-12-14T05:00:00Z", o: 10, h: 12, l: 9, c: 11, v: 50 }], next_page_token: "abc" }, { bars: [{ t: "2026-12-15T05:00:00Z", o: 11, h: 13, l: 10, c: 12, v: 60 }] }];
+    const get = vi.fn(async (_path: string, _marketData: boolean) => pages.shift());
+    const result = await loadTerminalData(get, { kind: "gp", symbol: "AAPL", timeframe: "1D", range: "1M" }, NOW);
+    expect(result).toMatchObject({ kind: "gp", error: null, truncated: false, feed: "sip", bars: [{ time: "2026-12-14", close: 11 }, { time: "2026-12-15", close: 12 }] });
+    const [first, second] = get.mock.calls;
+    expect(first[0]).toMatch(/^\/v2\/stocks\/AAPL\/bars\?/);
+    expect(first[0]).toContain("timeframe=1Day");
+    expect(first[0]).toContain("feed=sip");
+    expect(new URLSearchParams(first[0].split("?")[1]).get("end")).toBe("2026-12-15T20:44:00.000Z"); // 16 minutes behind
+    expect(first[1]).toBe(true);
+    expect(second[0]).toContain("page_token=abc");
+
+    const cryptoGet = vi.fn(async (_path: string, _marketData: boolean) => ({ bars: { "BTC/USD": [{ t: "2026-12-15T00:00:00Z", o: 1, h: 2, l: 1, c: 2, v: 3 }] } }));
+    expect(await loadTerminalData(cryptoGet, { kind: "gp", symbol: "BTC/USD", timeframe: "1D", range: "1M" }, NOW)).toMatchObject({ feed: "crypto", bars: [{ time: "2026-12-15" }] });
+    expect(cryptoGet.mock.calls[0][0]).toMatch(/^\/v1beta3\/crypto\/us\/bars\?.*symbols=BTC%2FUSD/);
+  });
+
+  it("falls back to IEX when the plan blocks the consolidated tape, and keeps intraday bars on IEX in order", async () => {
+    const bars = { bars: [{ t: "2026-12-15T05:00:00Z", o: 11, h: 13, l: 10, c: 12, v: 60 }] };
+    const blocked = vi.fn(async (path: string, _marketData: boolean) => { if (path.includes("feed=sip")) throw Object.assign(new Error("blocked"), { status: 403 }); return bars; });
+    expect(await loadTerminalData(blocked, { kind: "gp", symbol: "AAPL", timeframe: "1D", range: "1M" }, NOW)).toMatchObject({ feed: "iex", error: null, bars: [{ close: 12 }] });
+
+    // Two years of hourly bars load as several stretches; a bar repeated at a boundary appears once.
+    const hourly = vi.fn(async (path: string, _marketData: boolean) => {
+      const start = new URLSearchParams(path.split("?")[1]).get("start")!;
+      return { bars: [{ t: start, o: 1, h: 2, l: 1, c: 2, v: 1 }, { t: "2026-12-15T20:00:00Z", o: 2, h: 3, l: 2, c: 3, v: 1 }] };
+    });
+    const result = await loadTerminalData(hourly, { kind: "gp", symbol: "SPY", timeframe: "1H", range: "2Y" }, NOW);
+    expect(hourly.mock.calls.length).toBeGreaterThan(3);
+    for (const [path] of hourly.mock.calls) expect(path).toContain("feed=iex");
+    if (result.kind !== "gp") throw new Error("expected a chart");
+    const times = result.bars.map(item => item.time as number);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(new Set(times).size).toBe(times.length);
+    expect(times.filter(time => time === Date.parse("2026-12-15T20:00:00Z") / 1000)).toHaveLength(1);
+  });
+
+  it("refuses unsupported chart ranges and reports empty history without sending a blank chart", async () => {
+    const get = vi.fn(async (_path: string, _marketData: boolean) => ({ bars: [] }));
+    expect((await loadTerminalData(get, { kind: "gp", symbol: "AAPL", timeframe: "5M", range: "1Y" }, NOW)).error).toBe("The 5M chart does not support the 1Y range.");
+    expect(get).not.toHaveBeenCalled();
+    expect(await loadTerminalData(get, { kind: "gp", symbol: "AAPL", timeframe: "1D", range: "1Y" }, NOW)).toMatchObject({ bars: [], error: "No price history is available for AAPL at 1D over 1Y." });
+  });
+
   it("routes stock and crypto quotes to their own market-data feeds", async () => {
     const get = vi.fn(async (path: string) => path.startsWith("/v1beta3/crypto") ? { snapshots: { "BTC/USD": snapshot } } : snapshot);
     expect((await loadTerminalData(get, { kind: "q", symbol: "AAPL" }, NOW))).toMatchObject({ kind: "q", error: null, quote: { price: 110 } });
@@ -90,7 +191,7 @@ describe("Terminal data loader", () => {
 
   it("only ever issues read requests", async () => {
     const get = vi.fn(async () => ({}));
-    for (const item of [{ kind: "q", symbol: "AAPL" }, { kind: "des", symbol: "AAPL" }, { kind: "n" }, { kind: "wei" }, { kind: "most" }, { kind: "crypto" }] as const) await loadTerminalData(get, item, NOW);
+    for (const item of [{ kind: "q", symbol: "AAPL" }, { kind: "des", symbol: "AAPL" }, { kind: "n" }, { kind: "wei" }, { kind: "most" }, { kind: "crypto" }, { kind: "gp", symbol: "AAPL", timeframe: "1D", range: "1Y" }] as const) await loadTerminalData(get, item, NOW);
     for (const [path] of get.mock.calls as unknown as [string][]) expect(path).not.toMatch(/orders|positions|account/);
   });
 });

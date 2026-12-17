@@ -132,6 +132,8 @@
   --accent-foreground: var(--foreground);
   --border: oklch(0.35 0.04 80);
   --input: oklch(0.54 0.06 80);
+  /* Slow moving average on charts: a cool hue so it reads apart from amber, green and orange. */
+  --terminal-slow-average: oklch(0.74 0.13 250);
   --radius: 0rem;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

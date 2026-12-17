@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SquareTerminal } from "lucide-react";
 import { marketStatus } from "@/lib/market-hours";
 import {
@@ -24,7 +24,7 @@ function activePanel(command: TerminalCommand | null): TerminalPanel | null {
   return command.kind === "error" ? "output" : terminalPanelForCommand(command);
 }
 
-export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData }: { panel?: TerminalPanel; onPanelChange: (panel: TerminalPanel) => void; loadData: TerminalLoader }) {
+export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData, tradeLink }: { panel?: TerminalPanel; onPanelChange: (panel: TerminalPanel) => void; loadData: TerminalLoader; tradeLink?: (symbol: string) => ReactNode }) {
   const [command, setCommand] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [cursor, setCursor] = useState(0);
@@ -117,12 +117,12 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData }: 
     </div>
 
     <p role="status" aria-live="polite" className={cn("py-3 text-[10px] leading-relaxed", parsed?.kind === "error" ? "text-loss" : "text-muted-foreground")}>
-      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · Q, DES, N, WEI, MOST AND CRYPTO LOAD READ-ONLY MARKET DATA."}
+      {parsed?.kind === "error" ? parsed.message : parsed ? `COMMAND ACCEPTED: ${submitted.toUpperCase()} — ${commandPanel?.toUpperCase()} PANEL.` : "ENTER HELP FOR EVERY COMMAND · GP, Q, DES, N, WEI, MOST AND CRYPTO LOAD READ-ONLY MARKET DATA."}
     </p>
     <div className="grid min-w-0 gap-3 lg:grid-cols-12">
-      {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} />)}
+      {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} tradeLink={tradeLink} />)}
     </div>
     <p className="mt-4 border-t py-3 text-[10px] leading-relaxed text-muted-foreground">DATA: ALPACA · FRED · SEC EDGAR — READ-ONLY, NO ORDERS ARE PLACED FROM THIS PAGE</p>
-    <p className="text-[10px] text-muted-foreground">Quotes, listings, news, movers and crypto come from Alpaca market data. Charts, FRED, SEC filings and backtests are not connected yet.</p>
+    <p className="text-[10px] text-muted-foreground">Charts, quotes, listings, news, movers and crypto come from Alpaca market data. FRED, SEC filings and backtests are not connected yet.</p>
   </section>;
 }

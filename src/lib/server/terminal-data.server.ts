@@ -1,7 +1,57 @@
-import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type TerminalData, type TerminalDataRequest } from "@/lib/terminal-data";
+import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, chartRanges, chartSeries, chartWindow, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type TerminalData, type TerminalDataRequest, type TerminalFeed } from "@/lib/terminal-data";
 
 /** Read-only fetcher: the Terminal is only ever handed GET access, so it cannot submit or cancel orders. */
 export type TerminalGet = (path: string, marketData: boolean) => Promise<any>;
+const MAX_BAR_PAGES = 8;
+const SIP_DELAY_MS = 16 * 60_000;
+type BarWindow = ReturnType<typeof chartWindow>;
+
+/** Pages one stretch of bars, oldest first. `more` means the page allowance ran out before the stretch ended. */
+async function barPages(get: TerminalGet, path: string, params: Record<string, string>, pick: (result: any) => unknown) {
+  const raw: any[] = [];
+  let token: string | undefined;
+  for (let page = 0; page < MAX_BAR_PAGES; page++) {
+    const result = await get(`${path}?${new URLSearchParams({ ...params, ...(token ? { page_token: token } : {}) })}`, true);
+    const rows = pick(result);
+    if (Array.isArray(rows)) raw.push(...rows);
+    token = typeof result?.next_page_token === "string" && result.next_page_token ? result.next_page_token : undefined;
+    if (!token) break;
+  }
+  return { raw, more: !!token };
+}
+
+/**
+ * Daily and weekly stock bars come from the consolidated tape, held back 15 minutes as the data plan requires, for full
+ * volume and the longest history; intraday bars stay on IEX to match the quote. Intraday pages are small, so a long
+ * span is split into stretches that load side by side.
+ */
+async function loadBars(get: TerminalGet, symbol: string, crypto: boolean, window: BarWindow, now: Date): Promise<{ raw: any[]; truncated: boolean; feed: TerminalFeed }> {
+  const base = { timeframe: window.alpacaTimeframe, limit: "10000", sort: "asc" };
+  const span = (start: Date, end: Date) => ({ ...base, start: start.toISOString(), end: end.toISOString() });
+  if (crypto) {
+    const { raw, more } = await barPages(get, "/v1beta3/crypto/us/bars", { ...span(window.start, now), symbols: symbol }, result => result?.bars?.[symbol]);
+    return { raw, truncated: more, feed: "crypto" };
+  }
+  const path = `/v2/stocks/${encodeURIComponent(symbol)}/bars`;
+  const stock = (feed: "sip" | "iex", start: Date, end: Date) => barPages(get, path, { ...span(start, end), feed, adjustment: "split" }, result => result?.bars);
+  if (window.daily) {
+    try {
+      const { raw, more } = await stock("sip", window.start, new Date(now.getTime() - SIP_DELAY_MS));
+      if (raw.length) return { raw, truncated: more, feed: "sip" };
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status;
+      if (status !== 403 && status !== 422) throw error; // only a plan restriction falls back to IEX
+    }
+    const { raw, more } = await stock("iex", window.start, now);
+    return { raw, truncated: more, feed: "iex" };
+  }
+  const total = now.getTime() - window.start.getTime();
+  const count = Math.max(1, Math.ceil(total / (120 * 86_400_000)));
+  const parts = await Promise.all(Array.from({ length: count }, (_, i) =>
+    stock("iex", new Date(window.start.getTime() + (total * i) / count), i === count - 1 ? now : new Date(window.start.getTime() + (total * (i + 1)) / count))));
+  // A stretch cut short leaves a gap, so history is reported as shortened; repeated boundary bars are dropped by the mapper.
+  return { raw: parts.flatMap(part => part.raw), truncated: parts.some(part => part.more), feed: "iex" };
+}
 const UNAVAILABLE = "Market data is unavailable right now. Try again in a minute.";
 const keyed = (result: any) => (result?.snapshots ?? result ?? {}) as Record<string, any>;
 
@@ -33,6 +83,15 @@ export async function loadTerminalData(get: TerminalGet, request: TerminalDataRe
       case "crypto": {
         const snapshots = keyed(await get(`/v1beta3/crypto/us/snapshots?${new URLSearchParams({ symbols: TERMINAL_CRYPTO.join(",") })}`, true));
         return { kind: "crypto", rows: TERMINAL_CRYPTO.map(pair => snapshotRow(pair, snapshots[pair])), asOf, error: null };
+      }
+      case "gp": {
+        if (!chartRanges(request.timeframe).includes(request.range)) return fail(`The ${request.timeframe} chart does not support the ${request.range} range.`);
+        const crypto = isCryptoPair(request.symbol);
+        const window = chartWindow(request.timeframe, request.range, now);
+        const { raw, truncated, feed } = await loadBars(get, request.symbol, crypto, window, now);
+        const series = chartSeries(raw, request.timeframe, crypto, window.from);
+        if (!series.bars.length) return fail(`No price history is available for ${request.symbol} at ${request.timeframe} over ${request.range}.`);
+        return { kind: "gp", symbol: request.symbol, timeframe: request.timeframe, range: request.range, ...series, truncated, feed, asOf, error: null };
       }
       case "most": {
         const [movers, active] = await Promise.all([

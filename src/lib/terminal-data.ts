@@ -1,6 +1,7 @@
 /** Client-safe Terminal data contracts and pure mappers from Alpaca payloads. No I/O. */
 import { z } from "zod";
-import type { TerminalExecutableCommand } from "./terminal-commands";
+import { crossOver, crossUnder } from "./pulse-bots/indicators";
+import { TERMINAL_RANGES, TERMINAL_TIMEFRAMES, parseTerminalCommand, type TerminalExecutableCommand, type TerminalRange, type TerminalTimeframe } from "./terminal-commands";
 
 /** US-listed ETFs used as stand-ins; these are proxies, not the indexes themselves. */
 export const TERMINAL_WEI = [
@@ -27,6 +28,7 @@ export const terminalDataRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wei") }),
   z.object({ kind: z.literal("most") }),
   z.object({ kind: z.literal("crypto") }),
+  z.object({ kind: z.literal("gp"), symbol, timeframe: z.enum(TERMINAL_TIMEFRAMES), range: z.enum(TERMINAL_RANGES) }),
 ]);
 export type TerminalDataRequest = z.infer<typeof terminalDataRequestSchema>;
 
@@ -35,24 +37,31 @@ export type TerminalQuote = TerminalRow & { bid: number | null; ask: number | nu
 export type TerminalAsset = { symbol: string; name: string; exchange: string; assetClass: string; status: string; tradable: boolean; marginable: boolean; shortable: boolean; easyToBorrow: boolean; fractionable: boolean; optionable: boolean };
 export type TerminalNewsItem = { id: string; title: string; summary: string; source: string; at: string; url: string; symbols: string[] };
 export type TerminalActive = { symbol: string; volume: number | null; trades: number | null };
+/** Daily and weekly bars carry a calendar day; intraday bars carry epoch seconds. */
+export type TerminalBar = { time: string | number; open: number; high: number; low: number; close: number; volume: number; sma50: number | null; sma200: number | null };
+/** `sip` is the consolidated tape (15 minutes behind); `iex` is one exchange. */
+export type TerminalFeed = "sip" | "iex" | "crypto";
+export type TerminalCross = { time: string | number; kind: "golden" | "death" };
 type Meta = { asOf: string; error: string | null };
 export type TerminalData = Meta & (
   | { kind: "q"; symbol: string; quote: TerminalQuote | null }
   | { kind: "des"; symbol: string; asset: TerminalAsset | null }
   | { kind: "n"; symbol: string | null; items: TerminalNewsItem[] }
   | { kind: "wei" | "crypto"; rows: TerminalRow[] }
+  | { kind: "gp"; symbol: string; timeframe: TerminalTimeframe; range: TerminalRange; bars: TerminalBar[]; crosses: TerminalCross[]; truncated: boolean; partial: boolean; feed: TerminalFeed }
   | { kind: "most"; gainers: TerminalRow[]; losers: TerminalRow[]; active: TerminalActive[]; listAt: string | null }
 );
 
 type Raw = Record<string, any> | null | undefined;
 export const isCryptoPair = (value: string) => value.includes("/");
 
-/** Maps a parsed command to a Stage 3 data request, or null when a later stage supplies its data. */
+/** Maps a parsed command to a data request, or null when a later stage supplies its data. */
 export function terminalDataRequest(command: TerminalExecutableCommand): TerminalDataRequest | null {
   switch (command.kind) {
     case "q": case "des": return { kind: command.kind, symbol: command.symbol };
     case "n": return command.symbol ? { kind: "n", symbol: command.symbol } : { kind: "n" };
     case "wei": case "most": case "crypto": return { kind: command.kind };
+    case "gp": return { kind: "gp", symbol: command.symbol, timeframe: command.args.timeframe, range: command.args.range };
     default: return null;
   }
 }
@@ -64,6 +73,7 @@ export function emptyTerminalData(request: TerminalDataRequest, asOf: string, er
     case "des": return { kind: "des", symbol: request.symbol, asset: null, asOf, error };
     case "n": return { kind: "n", symbol: request.symbol ?? null, items: [], asOf, error };
     case "most": return { kind: "most", gainers: [], losers: [], active: [], listAt: null, asOf, error };
+    case "gp": return { kind: "gp", symbol: request.symbol, timeframe: request.timeframe, range: request.range, bars: [], crosses: [], truncated: false, partial: false, feed: isCryptoPair(request.symbol) ? "crypto" : "iex", asOf, error };
     default: return { kind: request.kind, rows: [], asOf, error };
   }
 }
@@ -115,4 +125,60 @@ export function moverRow(raw: Raw): TerminalRow {
 }
 export function activeRow(raw: Raw): TerminalActive {
   return { symbol: text(raw?.symbol), volume: nonNegative(raw?.volume), trades: nonNegative(raw?.trade_count) };
+}
+
+/** Ranges the command grammar accepts for a timeframe; the parser stays the single source of truth. */
+export function chartRanges(timeframe: TerminalTimeframe): TerminalRange[] {
+  return TERMINAL_RANGES.filter(range => parseTerminalCommand(`SPY GP ${timeframe} ${range}`).kind === "gp");
+}
+
+const ALPACA_TIMEFRAME: Record<TerminalTimeframe, string> = { "1D": "1Day", "1W": "1Week", "1H": "1Hour", "15M": "15Min", "5M": "5Min" };
+const RANGE_MONTHS: Record<TerminalRange, number> = { "1M": 1, "6M": 6, "1Y": 12, "2Y": 24, "5Y": 60, "10Y": 120 };
+/** Extra calendar days requested before the range so the 200-bar average exists at its first visible bar. */
+const WARMUP_DAYS: Record<TerminalTimeframe, number> = { "1D": 320, "1W": 1500, "1H": 60, "15M": 21, "5M": 10 };
+
+/** `from` is the first visible moment; `start` reaches further back only to warm up the averages. */
+export function chartWindow(timeframe: TerminalTimeframe, range: TerminalRange, now: Date) {
+  const from = new Date(now);
+  from.setUTCMonth(from.getUTCMonth() - RANGE_MONTHS[range]);
+  return { alpacaTimeframe: ALPACA_TIMEFRAME[timeframe], daily: timeframe === "1D" || timeframe === "1W", from, start: new Date(from.getTime() - WARMUP_DAYS[timeframe] * 86_400_000) };
+}
+
+/** Simple moving average; NaN until `length` values exist, so nothing is drawn early. */
+export function sma(values: number[], length: number): number[] {
+  let sum = 0;
+  return values.map((value, i) => {
+    sum += value;
+    if (i >= length) sum -= values[i - length];
+    return i >= length - 1 ? sum / length : NaN;
+  });
+}
+
+const etDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+const finite = (value: number) => Number.isFinite(value) ? value : null;
+
+/** Maps provider bars to chart bars with SMA 50/200 and their crosses, then trims the warm-up bars before `from`. `partial` flags history shorter than the range. */
+export function chartSeries(raw: Raw[], timeframe: TerminalTimeframe, crypto: boolean, from: Date): { bars: TerminalBar[]; crosses: TerminalCross[]; partial: boolean } {
+  const daily = timeframe === "1D" || timeframe === "1W";
+  const rows: { ms: number; bar: Omit<TerminalBar, "sma50" | "sma200"> }[] = [];
+  for (const item of raw) {
+    const ms = Date.parse(text(item?.t));
+    const open = positive(item?.o), high = positive(item?.h), low = positive(item?.l), close = positive(item?.c);
+    if (!Number.isFinite(ms) || open === null || high === null || low === null || close === null) continue;
+    if (rows.length && ms <= rows[rows.length - 1].ms) continue; // the chart needs strictly ascending bars
+    // Stock sessions are dated in New York; crypto days run on UTC.
+    const time = daily ? (crypto ? new Date(ms).toISOString().slice(0, 10) : etDay.format(ms)) : Math.floor(ms / 1000);
+    rows.push({ ms, bar: { time, open, high, low, close, volume: nonNegative(item?.v) ?? 0 } });
+  }
+  const closes = rows.map(row => row.bar.close);
+  const fast = sma(closes, 50), slow = sma(closes, 200);
+  const bars: TerminalBar[] = [], crosses: TerminalCross[] = [];
+  rows.forEach((row, i) => {
+    if (row.ms < from.getTime()) return;
+    bars.push({ ...row.bar, sma50: finite(fast[i]), sma200: finite(slow[i]) });
+    if (crossOver(fast, slow, i)) crosses.push({ time: row.bar.time, kind: "golden" });
+    else if (crossUnder(fast, slow, i)) crosses.push({ time: row.bar.time, kind: "death" });
+  });
+  // No bar before the range means the source's history begins inside it.
+  return { bars, crosses, partial: rows.length > 0 && rows[0].ms >= from.getTime() };
 }

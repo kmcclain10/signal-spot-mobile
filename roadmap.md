@@ -3,7 +3,8 @@
 - [x] Verify signed-in desktop, 320px/390px phones, More link, unchanged five tabs, pinned command, history reload and signed-out protection; 254 tests pass. No data or order endpoints in this stage.
 - [x] Stage 2 — pure command parser with tests, chart-range validation, Help examples, command history, function-key execution, active symbol and panel routing; no network or order calls.
 - [x] Stage 3 — read-only Alpaca data for Q, DES, N, WEI (ETF proxies), MOST and CRYPTO; each panel keeps its last result and rows open a quote. Verified signed-in with real data on desktop, 390px and 320px; 296 tests pass. GET-only access, no order paths.
-- [ ] Stages 4–7 — await owner approval before adding charting, macro/filings (needs a FRED key), backtesting and the final safety audit.
+- [x] Stage 4 — GP candlestick chart with SMA 50/200, golden/death cross marks, volume pane, crosshair legend, timeframe/range chips limited to what the parser accepts, crypto pairs and a Trade desk link. Verified signed-in with real data on desktop, 390px and 320px; 1H 2Y reaches the present. Daily/weekly use the 15-minute-delayed consolidated tape with IEX fallback; intraday stays on IEX. No order paths.
+- [ ] Stages 5–7 — await owner approval before adding macro/filings (needs a FRED key), backtesting and the final safety audit.
 
 # Public automation guide
 - [x] Add /automation with options, account control, API-key setup, paper/live limits, risk, permissions and current Alpaca sources.

@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { TERMINAL_HELP, type TerminalCommand } from "@/lib/terminal-commands";
 import { terminalDataRequest, type TerminalData, type TerminalDataRequest, type TerminalQuote, type TerminalRow } from "@/lib/terminal-data";
 import { cn } from "@/lib/utils";
+import { ChartPanel } from "./ChartPanel";
 
 export type TerminalRun = { command: TerminalCommand; run: number };
 export type TerminalLoader = (request: TerminalDataRequest) => Promise<TerminalData>;
-type Props = { id: string; label: string; area: string; visible: boolean; activeSymbol: string; entry: TerminalRun | undefined; loadData: TerminalLoader; onCommand: (command: string) => void };
+type Props = { id: string; label: string; area: string; visible: boolean; activeSymbol: string; entry: TerminalRun | undefined; loadData: TerminalLoader; onCommand: (command: string) => void; tradeLink?: (symbol: string) => ReactNode };
 
-const LATER_STAGE: Partial<Record<TerminalCommand["kind"], number>> = { gp: 4, eco: 5, fil: 5, bt: 6 };
+const LATER_STAGE: Partial<Record<TerminalCommand["kind"], number>> = { eco: 5, fil: 5, bt: 6 };
 const etTime = (iso: string | null, withDate = false) => {
   if (!iso) return "—";
   const date = new Date(iso);
@@ -107,6 +109,7 @@ function DataView({ data, onCommand }: { data: TerminalData; onCommand: (command
     }
     case "crypto": return <div><Rows title="CRYPTO / USD" rows={data.rows} onCommand={onCommand} />
       <p className="px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">Change vs. the prior UTC day's close. Tap a row for its quote.</p></div>;
+    case "gp": return null; // drawn by ChartPanel
     case "most": return <div>
       <Rows title="TOP GAINERS" rows={data.gainers} onCommand={onCommand} />
       <Rows title="TOP LOSERS" rows={data.losers} onCommand={onCommand} />
@@ -123,7 +126,7 @@ function DataView({ data, onCommand }: { data: TerminalData; onCommand: (command
   }
 }
 
-export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, loadData, onCommand }: Props) {
+export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, loadData, onCommand, tradeLink }: Props) {
   const command = entry?.command;
   const request = command && command.kind !== "error" ? terminalDataRequest(command) : null;
   const query = useQuery({ queryKey: ["terminal-data", request, entry?.run ?? 0], queryFn: () => loadData(request!), enabled: !!request, staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false });
@@ -144,7 +147,8 @@ export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, l
       </li>)}
     </ul>
   </div>;
-  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail={`Data connection arrives in Stage ${LATER_STAGE[command.kind] ?? 4}. No request has been sent.`} />;
+  else if (command.kind === "gp") body = <ChartPanel command={command} data={data} failed={query.isError} onCommand={onCommand} tradeLink={tradeLink} />;
+  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail={`Data connection arrives in Stage ${LATER_STAGE[command.kind] ?? 5}. No request has been sent.`} />;
   else if (query.isError) body = <Message tall={tall} error title="REQUEST FAILED" detail="The request could not be completed. Check your connection and run the command again." />;
   else if (!data) body = <Message tall={tall} title="LOADING…" detail="Requesting read-only market data." />;
   else if (data.error) body = <Message tall={tall} error title="NO DATA" detail={data.error} />;

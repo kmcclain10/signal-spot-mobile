@@ -63,7 +63,7 @@ describe("Terminal layout", () => {
     expect(within(screen.getByRole("region", { name: "OUTPUT / BACKTEST" })).getByText("COMMAND ERROR")).toBeInTheDocument();
   });
 
-  it("recalls submitted commands and sends no request for later-stage commands", () => {
+  it("recalls submitted commands, requests chart bars and sends nothing for later-stage commands", () => {
     const { loadData } = renderTerminal();
     const input = screen.getByRole("textbox", { name: "Terminal command" });
     fireEvent.change(input, { target: { value: "NVDA GP" } });
@@ -73,8 +73,40 @@ describe("Terminal layout", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(input).toHaveValue("");
     expect(JSON.parse(localStorage.getItem("signalspot:terminal:commands")!)).toEqual(["NVDA GP"]);
-    expect(within(screen.getByRole("region", { name: "CHART" })).getByText(/Stage 4\. No request has been sent/)).toBeInTheDocument();
-    expect(loadData).not.toHaveBeenCalled();
+    const chart = screen.getByRole("region", { name: "CHART" });
+    expect(within(chart).getByRole("progressbar", { name: "Loading chart" })).toBeInTheDocument();
+    expect(loadData).toHaveBeenCalledTimes(1);
+    expect(loadData).toHaveBeenCalledWith({ kind: "gp", symbol: "NVDA", timeframe: "1D", range: "1Y" });
+    fireEvent.change(input, { target: { value: "NVDA FIL" } });
+    fireEvent.submit(input.closest("form")!);
+    expect(within(screen.getByRole("region", { name: "OUTPUT / BACKTEST" })).getByText(/Stage 5\. No request has been sent/)).toBeInTheDocument();
+    expect(loadData).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers only the ranges a timeframe supports and re-runs the chart from a chip", () => {
+    const { loadData } = renderTerminal();
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: "NVDA GP 1D 5Y" } });
+    fireEvent.submit(input.closest("form")!);
+    const chart = screen.getByRole("region", { name: "CHART" });
+    expect(within(within(chart).getByRole("group", { name: "Range" })).getAllByRole("button").map(button => button.textContent)).toEqual(["1M", "6M", "1Y", "2Y", "5Y", "10Y"]);
+    fireEvent.click(within(within(chart).getByRole("group", { name: "Timeframe" })).getByRole("button", { name: "1H" }));
+    expect(screen.getByRole("status")).toHaveTextContent("COMMAND ACCEPTED: NVDA GP 1H 2Y");
+    expect(within(within(chart).getByRole("group", { name: "Range" })).getAllByRole("button").map(button => button.textContent)).toEqual(["1M", "6M", "1Y", "2Y"]);
+    fireEvent.click(within(within(chart).getByRole("group", { name: "Timeframe" })).getByRole("button", { name: "5M" }));
+    expect(loadData).toHaveBeenLastCalledWith({ kind: "gp", symbol: "NVDA", timeframe: "5M", range: "1M" });
+    expect(within(within(chart).getByRole("group", { name: "Range" })).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("says a chart is unavailable instead of drawing an empty one", async () => {
+    renderTerminal({ loadData: vi.fn(async () => ({ kind: "gp" as const, symbol: "ZZZZ", timeframe: "1D" as const, range: "1Y" as const, bars: [], crosses: [], truncated: false, partial: false, feed: "iex" as const, asOf: "2026-12-15T21:00:00Z", error: "ZZZZ was not found." })) });
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: "ZZZZ GP" } });
+    fireEvent.submit(input.closest("form")!);
+    const chart = screen.getByRole("region", { name: "CHART" });
+    expect(await within(chart).findByText("UNAVAILABLE")).toBeInTheDocument();
+    expect(within(chart).getByText("ZZZZ was not found.")).toBeInTheDocument();
+    expect(within(chart).queryByRole("img")).toBeNull();
   });
 
   it("renders a quote, keeps other panels, and opens a quote from a Markets row", async () => {
