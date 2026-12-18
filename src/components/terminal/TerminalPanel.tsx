@@ -168,7 +168,7 @@ export function TerminalPanel({ id, label, area, visible, activeSymbol, entry, l
   </div>;
   else if (command.kind === "gp") body = <ChartPanel command={command} data={data} failed={query.isError} onCommand={onCommand} tradeLink={tradeLink} />;
   else if (command.kind === "bt" && id === "chart") body = <BacktestCurve data={data} failed={query.isError} />;
-  else if (!request) body = <Message tall={tall} title="NOT CONNECTED YET" detail="FRED economic data is not connected. No request has been sent." />;
+  else if (!request) body = <Message tall={tall} title="MACRO DATA UNAVAILABLE" detail="FRED economic data is not connected. No request has been sent." />;
   else if (query.isError) body = <Message tall={tall} error title="REQUEST FAILED" detail="The request could not be completed. Check your connection and run the command again." />;
   else if (!data) body = <Message tall={tall} title="LOADING…" detail={request.kind === "fil" ? "Requesting official SEC EDGAR filings." : request.kind === "bt" ? "Running a hypothetical backtest on daily bars." : "Requesting read-only market data."} />;
   else if (data.error) body = <Message tall={tall} error title="NO DATA" detail={data.error} />;

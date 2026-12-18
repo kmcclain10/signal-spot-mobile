@@ -5,7 +5,7 @@ import { createRouter } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TerminalWorkspace } from "@/components/terminal/TerminalWorkspace";
 import { runBacktest } from "@/lib/terminal-backtest";
-import type { TerminalData, TerminalDataRequest } from "@/lib/terminal-data";
+import { emptyTerminalData, type TerminalData, type TerminalDataRequest } from "@/lib/terminal-data";
 import { routeTree } from "@/routeTree.gen";
 
 // The equity chart draws on a canvas, which the test browser does not provide.
@@ -22,6 +22,26 @@ function renderTerminal(props: Partial<ComponentProps<typeof TerminalWorkspace>>
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 describe("Terminal layout", () => {
+  it.each(["AAPL Q", "MSFT DES", "TSLA N", "N", "WEI", "MOST", "CRYPTO", "NVDA GP", "NVDA BT EMA9_20 10"])("shows the connect message without invented values for %s", async command => {
+    const message = "Connect an Alpaca paper account in Settings → Connections to load market data.";
+    renderTerminal({ loadData: async request => emptyTerminalData(request, "2026-12-18T00:00:00Z", message) });
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: command } });
+    fireEvent.submit(input.closest("form")!);
+    expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it.each(["ECO", "ECO DGS10"])("labels disconnected macro data unavailable for %s without requesting a source", command => {
+    const { loadData } = renderTerminal();
+    const input = screen.getByRole("textbox", { name: "Terminal command" });
+    fireEvent.change(input, { target: { value: command } });
+    fireEvent.submit(input.closest("form")!);
+    expect(screen.getByText("MACRO DATA UNAVAILABLE")).toBeInTheDocument();
+    expect(loadData).not.toHaveBeenCalled();
+  });
+
   it("matches the Terminal under the authenticated layout", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes("/terminal").map(match => match.routeId)).toContain("/_authenticated/terminal");

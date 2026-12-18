@@ -1,5 +1,5 @@
 - Terminal is an isolated read-only research workspace; use scoped semantic theme tokens and keep browser-only command history in effects/events so the shared app and SSR stay unchanged.
-- Terminal stages must never place orders or feed hypothetical results into Signals or Performance; future data reads use authenticated paper market-data credentials only.
+- Terminal: read-only, paper market-data credentials, pure parser/backtest modules; never places orders or feeds Performance. Hypothetical results also stay out of Signals; every server read requires authentication.
 - Keep command parsing in src/lib/terminal-commands.ts pure and covered by unit tests; the workspace only routes parsed results and must not embed network calls in the grammar.
 - Terminal data goes through one server function that hands the loader a GET-only fetcher on the paper connection; pure mappers in src/lib/terminal-data.ts leave missing values null so nothing is estimated or invented.
 - The chart canvas library is lazy-loaded in PriceChart.tsx and takes its colors from the scoped theme tokens at runtime; bar mapping, averages and cross marks stay pure in src/lib/terminal-data.ts so the server trims warm-up bars and the browser only draws.

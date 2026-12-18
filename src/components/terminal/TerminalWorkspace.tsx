@@ -127,7 +127,7 @@ export function TerminalWorkspace({ panel = "chart", onPanelChange, loadData, tr
     <div className="grid min-w-0 gap-3 lg:grid-cols-12">
       {PANELS.map(item => <PanelView key={item.id} id={item.id} label={item.label} area={item.area} visible={panel === item.id} activeSymbol={activeSymbol} entry={runs[item.id]} loadData={loadData} onCommand={execute} tradeLink={tradeLink} costs={costs} onCosts={setCosts} />)}
     </div>
-    <p className="mt-4 border-t py-3 text-[10px] leading-relaxed text-muted-foreground">DATA: ALPACA · FRED · SEC EDGAR — READ-ONLY, NO ORDERS ARE PLACED FROM THIS PAGE</p>
+    <p className="mt-4 border-t py-3 text-[10px] leading-relaxed text-muted-foreground">DATA: ALPACA · SEC EDGAR — READ-ONLY, NO ORDERS ARE PLACED FROM THIS PAGE</p>
     <p className="text-[10px] text-muted-foreground">Charts, quotes, listings, news, movers and crypto come from Alpaca market data. FIL loads official SEC EDGAR filings. BT runs hypothetical backtests on daily bars; they are never saved or shown in Performance or Signals. FRED economic data is not connected.</p>
   </section>;
 }

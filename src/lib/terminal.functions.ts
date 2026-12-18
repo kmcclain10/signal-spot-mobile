@@ -13,11 +13,11 @@ export const getTerminalData = createServerFn({ method: "POST" }).middleware([re
       const { createSecFetcher, databaseTerminalCache, loadTerminalFilings } = await import("@/lib/server/terminal-macro.server");
       return loadTerminalFilings(databaseTerminalCache(supabaseAdmin), createSecFetcher(), data.symbol, now);
     }
-    const [{ iwmAlpaca }, { loadTerminalData }] = await Promise.all([
+    const [{ iwmAlpaca }, { loadTerminalData, terminalMarketGet }] = await Promise.all([
       import("@/lib/server/iwm-alpaca.server"), import("@/lib/server/terminal-data.server"),
     ]);
     let api: Awaited<ReturnType<typeof iwmAlpaca>>;
-    try { api = await iwmAlpaca(supabaseAdmin, context.userId); }
+    try { api = await iwmAlpaca(supabaseAdmin, context.userId, undefined, "paper"); }
     catch { return emptyTerminalData(data, now.toISOString(), "Connect an Alpaca paper account in Settings → Connections to load market data."); }
-    return loadTerminalData((path, marketData) => api.call(path, "GET", undefined, marketData), data, now);
+    return loadTerminalData(terminalMarketGet(api), data, now);
   });

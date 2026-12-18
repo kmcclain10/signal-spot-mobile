@@ -1,8 +1,36 @@
 import { runBacktest } from "@/lib/terminal-backtest";
+import { fetchBarsPage } from "@/lib/server/ema-scan.server";
+import { IwmAlpacaError } from "@/lib/server/iwm-alpaca.server";
 import { TERMINAL_CRYPTO, TERMINAL_WEI, activeRow, assetDetails, backtestBars, barDay, chartRanges, chartSeries, chartWindow, emptyTerminalData, isCryptoPair, moverRow, newsItems, snapshotQuote, snapshotRow, type AlpacaTerminalDataRequest, type TerminalData, type TerminalFeed } from "@/lib/terminal-data";
 
 /** Read-only fetcher: the Terminal is only ever handed GET access, so it cannot submit or cancel orders. */
 export type TerminalGet = (path: string, marketData: boolean) => Promise<any>;
+
+/** Restrict the broker capability and share the Scanner's existing request budget and 429 backoff. */
+export function terminalMarketGet(api: { call: (path: string, method?: string, body?: undefined, marketData?: boolean) => Promise<any> }, sleep?: (ms: number) => Promise<void>): TerminalGet {
+  return async (path, marketData) => {
+    const pathname = path.split("?")[0];
+    const allowed = marketData
+      ? /^\/v2\/stocks\/(?:[A-Z]{1,6}(?:\.[A-Z]{1,6})?\/(?:bars|snapshot)|snapshots)$/.test(pathname)
+        || /^\/v1beta3\/crypto\/us\/(?:bars|snapshots)$/.test(pathname)
+        || /^\/v1beta1\/(?:news|screener\/stocks\/(?:movers|most-actives))$/.test(pathname)
+      : /^\/v2\/assets\/[A-Z]{1,6}(?:\.[A-Z]{1,6})?$/.test(pathname) || /^\/v2\/assets\/[A-Z]{1,6}%2F[A-Z]{1,6}$/.test(pathname);
+    if (!allowed) throw new Error("Terminal access is restricted to market data and listing details.");
+    // The adapter deliberately retains the validated original URL. Only the shared budget/backoff is reused;
+    // Terminal loadBars owns its SIP fallback, so a listing/quote failure cannot alter the Scanner's feed state.
+    return fetchBarsPage({ call: async () => {
+      try { return await api.call(path, "GET", undefined, marketData); }
+      catch (error) {
+        if (error instanceof IwmAlpacaError && (error.status === 403 || error.status === 422)) {
+          throw Object.assign(new Error(error.message), { status: error.status });
+        }
+        throw error;
+      }
+    // The Scanner may already be using delayed SIP. Give its internal parameter rewrite a valid date,
+    // even for quotes/listings, while the adapter above still sends the unchanged original Terminal URL.
+    } }, { end: new Date().toISOString() }, sleep);
+  };
+}
 const MAX_BAR_PAGES = 8;
 const SIP_DELAY_MS = 16 * 60_000;
 /** Calendar days fetched before a backtest so 200 trading days of warm-up exist. */
