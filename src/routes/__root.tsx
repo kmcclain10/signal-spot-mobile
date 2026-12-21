@@ -12,7 +12,8 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteFooter } from '@/components/SiteFooter';
-import { PUBLIC_DESCRIPTION, PUBLIC_SITE } from '@/lib/public-content';
+import { PUBLIC_DESCRIPTION, PUBLIC_SITE, X_HANDLE } from '@/lib/public-content';
+import { SHARE_IMAGE } from '@/lib/social-head';
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -98,6 +99,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: 'og:url', content: `${PUBLIC_SITE}${matches.at(-1)?.pathname?.replace(/\/$/, '') || '/'}` },
       { name: 'twitter:url', content: `${PUBLIC_SITE}${matches.at(-1)?.pathname?.replace(/\/$/, '') || '/'}` },
       { name: "twitter:card", content: "summary_large_image" },
+      ...(matches.length === 1 || matches.some(match => String(match.routeId) === '/_authenticated') ? [
+        { property: 'og:image', content: SHARE_IMAGE },
+        { name: 'twitter:image', content: SHARE_IMAGE },
+        { name: 'twitter:site', content: X_HANDLE },
+      ] : []),
     ],
     links: [
       {
