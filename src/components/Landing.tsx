@@ -6,6 +6,8 @@ import { SCAN_UNIVERSE_DESCRIPTION } from '@/lib/public-strategies';
 import { PLAYBOOK } from '@/lib/strategy-platform';
 import { PublicHeader } from '@/routes/strategies/index';
 import { Button } from '@/components/ui/button';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { AlertCounter, FreeSignal, publicSignalsQuery } from '@/components/LiveSignals';
 
 const features = [
   { icon: Bell, t: "Rule-triggered alerts", d: "See the ticker, CALL or PUT direction, underlying price, trigger time and reason in the member feed. Alerts can be delayed or missed." },
@@ -15,6 +17,7 @@ const features = [
 ];
 
 export function Landing() {
+  const { data: signals } = useSuspenseQuery(publicSignalsQuery);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <PublicHeader />
@@ -28,7 +31,10 @@ export function Landing() {
           <Button asChild size="lg"><Link to="/auth">Start 7-day free trial</Link></Button>
           <Button asChild variant="outline" size="lg"><a href="#pricing">See pricing</a></Button>
         </div>
+        {signals && <AlertCounter signals={signals} />}
       </section>
+
+      {signals && <FreeSignal signals={signals} />}
 
       <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-20 sm:grid-cols-2 lg:grid-cols-4">
         {features.map((f) => (
@@ -40,14 +46,14 @@ export function Landing() {
         ))}
       </section>
 
-      <section className="mx-auto grid max-w-5xl gap-8 border-y border-border px-5 py-10 md:grid-cols-2">
+      <section className={`mx-auto grid max-w-5xl gap-8 border-y border-border px-5 py-10 ${signals ? '' : 'md:grid-cols-2'}`}>
         <div><h2 className="text-2xl font-semibold">How you get alerts</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">Alerts appear in your member feed. Optional browser notifications work while the app is open and permission is granted. Discord, Telegram and background push delivery are not currently offered.</p><p className="mt-3 text-sm leading-6 text-muted-foreground">{SCAN_UNIVERSE_DESCRIPTION}</p></div>
-        <article className="rounded-lg border border-border bg-card p-5" aria-label="Sample alert format">
+        {!signals && <article className="rounded-lg border border-border bg-card p-5" aria-label="Sample alert format">
           <p className="text-xs font-semibold text-potential">SAMPLE FORMAT ONLY · NOT A RECOMMENDATION</p>
           <div className="mt-4 flex items-baseline justify-between gap-4"><h3 className="text-2xl font-bold">SPY</h3><span className="font-semibold text-primary">CALL direction</span></div>
           <dl className="mt-4 space-y-2 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Underlying price</dt><dd className="num">$600.00 (illustrative)</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Strategy</dt><dd>Opening Bell · 5 min</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Trigger time</dt><dd>9:50 AM ET (illustrative)</dd></div></dl>
           <p className="mt-4 text-sm">Reason: closed above the 15-minute opening range high.</p><p className="mt-3 text-xs leading-5 text-muted-foreground">Illustrative values show the format only. This is not a current alert, a historical winning trade or a verified option contract.</p>
-        </article>
+        </article>}
       </section>
       <section className="mx-auto max-w-5xl px-5 py-12"><h2 className="text-2xl font-semibold">A plan before a trade</h2><p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">Focus on a small set of strategies you understand, such as the 5-minute 9/20 cross or opening range breakout. Decide your trade limit, risk budget and exit plan before entering. Liquid at-the-money options may be easier to evaluate, but spreads and liquidity still matter. Fewer trades or a profit target do not guarantee consistent success.</p></section>
       <section id="pricing" className="mx-auto max-w-5xl px-5 pb-20">

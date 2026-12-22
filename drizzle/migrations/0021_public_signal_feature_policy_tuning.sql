@@ -1,0 +1,4 @@
+DROP POLICY "Admins read featured signal" ON public.public_signal_feature;
+DROP POLICY "Admins change featured signal" ON public.public_signal_feature;
+CREATE POLICY "Admins read featured signal" ON public.public_signal_feature FOR SELECT TO authenticated USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role)));
+CREATE POLICY "Admins change featured signal" ON public.public_signal_feature FOR UPDATE TO authenticated USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role))) WITH CHECK ((select public.has_role((select auth.uid()), 'admin'::public.app_role)));

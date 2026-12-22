@@ -1,6 +1,7 @@
 import {createFileRoute} from '@tanstack/react-router';
 import {Landing} from '@/components/Landing';
 import {publicHead,PUBLIC_DESCRIPTION,PUBLIC_SITE} from '@/lib/public-content';
+import {publicSignalsQuery} from '@/components/LiveSignals';
 import ogPreview from '@/assets/og-preview.mp4.asset.json';
 
 const ogVideoUrl = `${PUBLIC_SITE}${ogPreview.url}`;
@@ -16,5 +17,6 @@ export const Route=createFileRoute('/')({
       {property:'og:video:height',content:'630'},
     ]};
   },
+  loader:({context})=>context.queryClient.ensureQueryData(publicSignalsQuery),
   component:Landing,
 });

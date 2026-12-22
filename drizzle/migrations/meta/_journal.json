@@ -141,6 +141,20 @@
       "when": 1797542676968,
       "tag": "0019_create_terminal_public_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797907206202,
+      "tag": "0020_public_signal_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797907228582,
+      "tag": "0021_public_signal_feature_policy_tuning",
+      "breakpoints": true
     }
   ]
 }

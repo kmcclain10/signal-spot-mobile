@@ -819,6 +819,28 @@ export type Database = {
         }
         Relationships: []
       }
+      public_signal_feature: {
+        Row: {
+          id: string
+          strategy_id: string
+          symbol: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          strategy_id: string
+          symbol: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          strategy_id?: string
+          symbol?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pulse_bot_configs: {
         Row: {
           config: NonNullable<Json>
@@ -1440,6 +1462,10 @@ export type Database = {
         Returns: undefined
       }
       plan_tier: { Args: { _user_id: string }; Returns: string }
+      public_signal_snapshot: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       pulse_acquire_lease: {
         Args: { p_token: string; p_user_id: string }
         Returns: boolean
