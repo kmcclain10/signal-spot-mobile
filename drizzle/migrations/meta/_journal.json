@@ -162,6 +162,13 @@
       "when": 1797992230254,
       "tag": "0022_public_first_daily_signal",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798038593214,
+      "tag": "0023_public_first_daily_signal_all_universe",
+      "breakpoints": true
     }
   ]
 }

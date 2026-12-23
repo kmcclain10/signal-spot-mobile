@@ -20,7 +20,7 @@ export function AlertCounter({ signals }: { signals: PublicSignals }) {
 }
 
 export function FreeSignal({ signals }: { signals: PublicSignals }) {
-  const f = signals.featured, name = f ? `${signals.symbol} ${signals.strategyName}` : 'SPY, QQQ or IWM';
+  const f = signals.featured, name = f ? `${signals.symbol} ${signals.strategyName}` : 'First signal of the day';
   const session = sessionLabel(signals.sessionDate, signals.today);
   return (
     <section className="mx-auto max-w-5xl px-5 pb-16" aria-labelledby="free-signal-heading">
@@ -36,9 +36,9 @@ export function FreeSignal({ signals }: { signals: PublicSignals }) {
               <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Trigger time</dt><dd className="num">{etTime(f.triggeredAt)}</dd></div>
             </dl>
             <p className="mt-4 text-sm">Reason: {f.reason}</p>
-            {f.sessionDate !== signals.sessionDate && <p className="mt-3 text-sm text-potential">No SPY, QQQ or IWM signal {session === 'today' ? 'so far today' : `on ${session}`}. This is the first signal from the latest recorded day, not a new signal today.</p>}
-          </> : <p className="mt-4 text-sm">Waiting for the first SPY, QQQ or IWM signal today. No signal was recorded in the past 10 days; the rules do not force a signal.</p>}
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">The first recorded SPY, QQQ or IWM alert each day, from any strategy, shown free. It is the underlying price when the rule triggered, not an option contract, a recommendation or a trade result. Alerts can be delayed or missed, and past signals do not guarantee future results.</p>
+            {f.sessionDate !== signals.sessionDate && <p className="mt-3 text-sm text-potential">No signal {session === 'today' ? 'so far today' : `on ${session}`}. This is the first signal from the latest recorded day, not a new signal today.</p>}
+          </> : <p className="mt-4 text-sm">Waiting for the first signal today. No signal was recorded in the past 10 days; the rules do not force a signal.</p>}
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">The first recorded alert each day across SPY, QQQ, IWM and the top-ten list, from any strategy, shown free. It is the underlying price when the rule triggered, not an option contract, a recommendation or a trade result. Alerts can be delayed or missed, and past signals do not guarantee future results.</p>
         </article>
         <div className="flex flex-col">
           <h3 className="text-xl font-semibold">{signals.otherCount} other alert{signals.otherCount === 1 ? '' : 's'} {when(signals.sessionDate, signals.today)}</h3>

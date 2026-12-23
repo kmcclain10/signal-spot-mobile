@@ -42,9 +42,10 @@ describe('public homepage signals', () => {
 
 
 describe('automatic first daily signal', () => {
-  const sql = readFileSync('drizzle/migrations/0022_public_first_daily_signal.sql', 'utf8');
-  it('selects across all three core ETFs, earliest printed first within the latest day', () => {
-    expect(sql).toContain("WHERE r.symbol IN ('SPY','QQQ','IWM')");
+  const sql = readFileSync('drizzle/migrations/0023_public_first_daily_signal_all_universe.sql', 'utf8');
+  it('selects the earliest printed signal across the full public scan universe within the latest day', () => {
+    expect(sql).toContain('a.symbol IN (SELECT symbol FROM uni)');
+    expect(sql).not.toContain("WHERE r.symbol IN ('SPY','QQQ','IWM')");
     expect(sql).toContain('ORDER BY r.session_date DESC, r.created_at ASC, r.bar_time ASC, r.symbol ASC, r.strategy_id ASC, r.side ASC LIMIT 1');
     expect(sql).not.toContain('JOIN cfg');
   });
@@ -54,7 +55,7 @@ describe('automatic first daily signal', () => {
     expect(sql).not.toContain('to_jsonb(feat)');
     expect(sql).not.toContain('user_id');
   });
-  it.each(['SPY', 'QQQ', 'IWM'])('uses the actual winning %s ticker and strategy rather than fixed ORB labels', symbol => {
+  it.each(['SPY', 'QQQ', 'IWM', 'TSLA', 'NVDA'])('uses the actual winning %s ticker and strategy rather than fixed ORB labels', symbol => {
     const s = mapPublicSignals({ ...raw, symbol, strategy_id: 'iwm' }, now)!;
     expect(s.symbol).toBe(symbol);
     expect(s.strategyId).toBe('iwm');
