@@ -20,14 +20,14 @@ export function AlertCounter({ signals }: { signals: PublicSignals }) {
 }
 
 export function FreeSignal({ signals }: { signals: PublicSignals }) {
-  const f = signals.featured, name = `${signals.symbol} ${signals.strategyName}`;
+  const f = signals.featured, name = f ? `${signals.symbol} ${signals.strategyName}` : 'SPY, QQQ or IWM';
   const session = sessionLabel(signals.sessionDate, signals.today);
   return (
     <section className="mx-auto max-w-5xl px-5 pb-16" aria-labelledby="free-signal-heading">
       <div className="grid gap-6 md:grid-cols-2">
         <article className="rounded-lg border border-primary bg-card p-5">
-          <p className="text-xs font-semibold text-primary">FREE SIGNAL · REAL RULE TRIGGER</p>
-          <h2 id="free-signal-heading" className="mt-1 text-sm text-muted-foreground">{name}{f ? ` · ${sessionLabel(f.sessionDate, signals.today) === 'today' ? 'Today' : sessionLabel(f.sessionDate, signals.today)}` : ''}</h2>
+          <p className="text-xs font-semibold text-primary">FREE SIGNAL · FIRST OF THE DAY</p>
+          <h2 id="free-signal-heading" className="mt-1 text-sm text-muted-foreground">{f ? name : 'Waiting for the first signal'}{f ? ` · ${sessionLabel(f.sessionDate, signals.today) === 'today' ? 'Today' : sessionLabel(f.sessionDate, signals.today)}` : ''}</h2>
           {f ? <>
             <div className="mt-4 flex items-baseline justify-between gap-4"><p className="text-2xl font-bold">{signals.symbol}</p><span className={`font-semibold ${f.direction === 'CALL' ? 'text-gain' : 'text-loss'}`}>{f.direction} direction</span></div>
             <dl className="mt-4 space-y-2 text-sm">
@@ -36,9 +36,9 @@ export function FreeSignal({ signals }: { signals: PublicSignals }) {
               <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Trigger time</dt><dd className="num">{etTime(f.triggeredAt)}</dd></div>
             </dl>
             <p className="mt-4 text-sm">Reason: {f.reason}</p>
-            {f.sessionDate !== signals.sessionDate && <p className="mt-3 text-sm text-potential">No {name} trigger {session === 'today' ? 'so far today' : `on ${session}`}. The rules do not force a signal; this is the most recent one.</p>}
-          </> : <p className="mt-4 text-sm">No {name} trigger in the past 10 days. The rules do not force a signal.</p>}
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">One alert from our scanner, shown free. It is the underlying price when the rule triggered, not an option contract, a recommendation or a trade result. Alerts can be delayed or missed, and past signals do not guarantee future results.</p>
+            {f.sessionDate !== signals.sessionDate && <p className="mt-3 text-sm text-potential">No SPY, QQQ or IWM signal {session === 'today' ? 'so far today' : `on ${session}`}. This is the first signal from the latest recorded day, not a new signal today.</p>}
+          </> : <p className="mt-4 text-sm">Waiting for the first SPY, QQQ or IWM signal today. No signal was recorded in the past 10 days; the rules do not force a signal.</p>}
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">The first recorded SPY, QQQ or IWM alert each day, from any strategy, shown free. It is the underlying price when the rule triggered, not an option contract, a recommendation or a trade result. Alerts can be delayed or missed, and past signals do not guarantee future results.</p>
         </article>
         <div className="flex flex-col">
           <h3 className="text-xl font-semibold">{signals.otherCount} other alert{signals.otherCount === 1 ? '' : 's'} {when(signals.sessionDate, signals.today)}</h3>

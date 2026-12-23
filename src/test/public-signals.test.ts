@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { etTime, featuredSignalChoice, mapPublicSignals, sessionLabel } from '@/lib/public-signals';
 
 const now = new Date('2026-12-21T17:00:00Z');
@@ -36,5 +37,34 @@ describe('public homepage signals', () => {
     expect(featuredSignalChoice.safeParse({ strategyId: 'iwm', symbol: 'QQQ' }).success).toBe(true);
     expect(featuredSignalChoice.safeParse({ strategyId: 'made_up', symbol: 'SPY' }).success).toBe(false);
     expect(featuredSignalChoice.safeParse({ strategyId: 'orb', symbol: 'NVDA' }).success).toBe(false);
+  });
+});
+
+
+describe('automatic first daily signal', () => {
+  const sql = readFileSync('drizzle/migrations/0022_public_first_daily_signal.sql', 'utf8');
+  it('selects across all three core ETFs, earliest printed first within the latest day', () => {
+    expect(sql).toContain("WHERE r.symbol IN ('SPY','QQQ','IWM')");
+    expect(sql).toContain('ORDER BY r.session_date DESC, r.created_at ASC, r.bar_time ASC, r.symbol ASC, r.strategy_id ASC, r.side ASC LIMIT 1');
+    expect(sql).not.toContain('JOIN cfg');
+  });
+  it('counts only the current Eastern date and never exposes owner fields', () => {
+    expect(sql).toContain("(now() AT TIME ZONE 'America/New_York')::date");
+    expect(sql).toContain('count(*) FROM recent r, today WHERE r.session_date = today.d');
+    expect(sql).not.toContain('to_jsonb(feat)');
+    expect(sql).not.toContain('user_id');
+  });
+  it.each(['SPY', 'QQQ', 'IWM'])('uses the actual winning %s ticker and strategy rather than fixed ORB labels', symbol => {
+    const s = mapPublicSignals({ ...raw, symbol, strategy_id: 'iwm' }, now)!;
+    expect(s.symbol).toBe(symbol);
+    expect(s.strategyId).toBe('iwm');
+    expect(s.strategyName).not.toBe('Opening Bell');
+  });
+  it('resets the daily counter before the first new signal without pretending the previous one is today', () => {
+    const s = mapPublicSignals({ ...raw, session_date: '2026-12-22', alert_count: 0, teaser_symbols: [] }, new Date('2026-12-22T13:00:00Z'))!;
+    expect(s.alertCount).toBe(0);
+    expect(s.otherCount).toBe(0);
+    expect(s.featured!.sessionDate).not.toBe(s.today);
+    expect(sessionLabel(s.featured!.sessionDate, s.today)).toBe('Mon, Dec 21');
   });
 });

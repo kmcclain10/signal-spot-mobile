@@ -5,10 +5,7 @@ import {ShieldCheck,Search,ChevronLeft,ChevronRight,ExternalLink,Save} from 'luc
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
-import {getAdminAccess,getCustomers,getSupportNotes,addSupportNote,getFeaturedSignal,setFeaturedSignal} from '@/lib/admin.functions';
-import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
-import {PLAYBOOK} from '@/lib/strategy-platform';
-import {CORE_SCAN_SYMBOLS} from '@/lib/alert-preferences';
+import {getAdminAccess,getCustomers,getSupportNotes,addSupportNote} from '@/lib/admin.functions';
 const access=queryOptions({queryKey:['admin-access'],queryFn:()=>getAdminAccess()});
 export const Route=createFileRoute('/_authenticated/admin')({staticData:{sitemap:false},head:()=>({meta:[{title:'Customer support & billing | The Signal Spot'},{name:'description',content:'Protected customer support and subscription administration.'},{property:'og:title',content:'Customer support & billing | The Signal Spot'},{property:'og:description',content:'Protected staff customer support and billing.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex'}]}),loader:({context})=>context.queryClient.ensureQueryData(access),component:Admin});
 function Admin(){const {data:allowed}=useSuspenseQuery(access);if(!allowed)return <div role="alert"><h1 className="text-2xl font-semibold">Staff access required</h1><p className="mt-3 text-muted-foreground">Your account does not have administrator permission.</p></div>;return <Customers/>;}
@@ -24,13 +21,5 @@ function Customers(){
 function Notes({customerId}:{customerId:string}){const q=useQuery({queryKey:['support-notes',customerId],queryFn:()=>getSupportNotes({data:{customerId}})});const [body,setBody]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');return <div className="space-y-3 border-t pt-4"><Textarea aria-label="Internal support note" maxLength={4000} placeholder="Internal support note" value={body} onChange={e=>setBody(e.target.value)}/><Button disabled={busy||!body.trim()} onClick={async()=>{setBusy(true);try{await addSupportNote({data:{customerId,body}});setBody('');setMessage('Note saved');await q.refetch();}catch{setMessage('Could not save note');}finally{setBusy(false);}}}><Save/>Save note</Button>{message&&<p role="status">{message}</p>}{q.error&&<p role="alert">Could not load notes.</p>}{q.data?.map(n=><div key={n.id} className="border-t py-3"><p className="whitespace-pre-wrap break-words text-sm">{n.body}</p><p className="text-xs text-muted-foreground">{new Date(n.created_at).toLocaleString()}</p></div>)}</div>;}
 
 function FeaturedSignal(){
- const q=useQuery({queryKey:['admin-featured-signal'],queryFn:()=>getFeaturedSignal()});
- const [draft,setDraft]=useState<{strategyId:string;symbol:string}|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
- const value=draft??q.data;
- return <section className="space-y-3 rounded-lg border p-4" aria-labelledby="featured-signal-heading"><h2 id="featured-signal-heading" className="font-semibold">Free homepage signal</h2><p className="text-sm text-muted-foreground">Visitors see the day's first alert from this strategy and ticker for free. Change it to rotate the freebie.</p>
- {q.error?<p role="alert">Could not load the free signal.</p>:!value?<p role="status">Loading…</p>:<div className="flex flex-wrap items-center gap-3">
- <Select value={value.strategyId} onValueChange={strategyId=>setDraft({...value,strategyId})}><SelectTrigger aria-label="Free signal strategy" className="w-56"><SelectValue/></SelectTrigger><SelectContent>{PLAYBOOK.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
- <Select value={value.symbol} onValueChange={symbol=>setDraft({...value,symbol})}><SelectTrigger aria-label="Free signal ticker" className="w-28"><SelectValue/></SelectTrigger><SelectContent>{CORE_SCAN_SYMBOLS.map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>
- <Button disabled={busy||!draft} onClick={async()=>{if(!draft)return;setBusy(true);try{await setFeaturedSignal({data:draft});setDraft(null);setMessage('Free signal updated');await q.refetch();}catch{setMessage('Could not save the free signal');}finally{setBusy(false);}}}><Save/>Save</Button></div>}
- {message&&<p role="status" className="text-sm">{message}</p>}</section>;
+ return <section className="space-y-3 rounded-lg border p-4" aria-labelledby="featured-signal-heading"><h2 id="featured-signal-heading" className="font-semibold">Free homepage signal</h2><p className="text-sm text-muted-foreground">Automatic: visitors see the first recorded signal of each Eastern day across SPY, QQQ and IWM, from any strategy. It stays featured for the day. Before a new signal prints, the previous day's first signal is clearly dated.</p></section>;
 }

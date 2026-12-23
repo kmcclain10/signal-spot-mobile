@@ -1,7 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { requireAdminRole, supportNoteBody } from './admin-rules';
-import { featuredSignalChoice } from './public-signals';
 export const getAdminAccess = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const r=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
  if(r.error) throw new Error('Could not verify staff access');
@@ -23,15 +22,4 @@ export const getSupportNotes=createServerFn({method:'POST'}).middleware([require
 export const addSupportNote=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((d:{customerId:string;body:string})=>({...d,body:supportNoteBody(d.body)})).handler(async({context,data})=>{
  const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});requireAdminRole(!role.error&&role.data===true);
  const r=await context.supabase.from('customer_support_notes').insert({customer_id:data.customerId,author_id:context.userId,body:data.body});if(r.error)throw new Error('Could not save support note');return true;
-});
-
-export const getFeaturedSignal=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
- const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});requireAdminRole(!role.error&&role.data===true);
- const r=await context.supabase.from('public_signal_feature').select('strategy_id,symbol').eq('id','home').maybeSingle();if(r.error||!r.data)throw new Error('Could not read the free signal');
- return {strategyId:r.data.strategy_id,symbol:r.data.symbol};
-});
-export const setFeaturedSignal=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>featuredSignalChoice.parse(d)).handler(async({context,data})=>{
- const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});requireAdminRole(!role.error&&role.data===true);
- const r=await context.supabase.from('public_signal_feature').update({strategy_id:data.strategyId,symbol:data.symbol,updated_at:new Date().toISOString()}).eq('id','home').select('id');
- if(r.error||r.data?.length!==1)throw new Error('Could not save the free signal');return true;
 });
