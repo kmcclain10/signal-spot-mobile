@@ -1,0 +1,72 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.4.0",
+  "workflowId": "grok-signal-scan",
+  "description": "Every 5 minutes during market hours: manages open bot positions, scans for strategy signals, applies the risk guard and Grok gate, and places approved limit orders.",
+  "workflowVersion": "v1",
+  "triggers": [
+    {
+      "id": "grok-signal-scan",
+      "schedule": {
+        "cadence": {
+          "minutes": {
+            "interval": 5
+          }
+        },
+        "timeZone": "America/New_York",
+        "enabled": true,
+        "overlapPolicy": "skip",
+        "input": {}
+      }
+    }
+  ],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Find active bot accounts",
+        "step": {
+          "stepId": "list-accounts",
+          "description": "Lists the members whose bot engine needs attention right now.\n- Returns nobody outside NYSE regular hours, on weekends and on holidays.\n- Includes members whose bot is switched on.\n- Also includes members who still have an open engine position, even if their bot or kill switch has since changed.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Account cycles",
+        "parallel": {
+          "groupId": "account-cycles",
+          "step": {
+            "stepIdTemplate": "cycle-{userId}",
+            "description": "Runs one pass of the bot engine for one member on their own Alpaca account (paper unless live mode is confirmed).\n- Stops immediately when Alpaca's clock says the market is closed.\n- Manages open positions first: +40% take-profit, -30% stop-loss, a trailing stop after +25%, and a full close at the flatten time (3:45 PM ET by default).\n- Turns on the kill switch and closes the engine's positions when the daily loss limit is reached.\n- Until the entry cutoff (3:00 PM ET by default), scans the member's symbols on 5- and 15-minute bars with their enabled strategies.\n- Logs every signal with the exact reason it passed or failed the risk limits.\n- Asks Grok (grok-4.3) to approve, skip or reduce each signal that passed; a Grok error skips the trade unless the member chose otherwise.\n- Places approved trades as limit day orders only, waits about 20 seconds for a fill and cancels what is left.\n- Only ever closes positions this engine opened.",
+            "executionPolicy": {
+              "maxAttempts": 1,
+              "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+              "retryBaseMs": 500,
+              "hasCustomShouldRetry": false,
+              "timeoutMs": 180000
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      }
+    ],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}

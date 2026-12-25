@@ -1,0 +1,58 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.4.0",
+  "workflowId": "grok-premarket-regime",
+  "description": "Asks Grok for the day's market regime before the open and saves it for the bot engine.",
+  "workflowVersion": "v1",
+  "triggers": [
+    {
+      "id": "grok-premarket-regime",
+      "schedule": {
+        "cadence": {
+          "weekly": {
+            "days": [
+              "WORKFLOW_MANIFEST_WEEKDAY_V1_MONDAY",
+              "WORKFLOW_MANIFEST_WEEKDAY_V1_TUESDAY",
+              "WORKFLOW_MANIFEST_WEEKDAY_V1_WEDNESDAY",
+              "WORKFLOW_MANIFEST_WEEKDAY_V1_THURSDAY",
+              "WORKFLOW_MANIFEST_WEEKDAY_V1_FRIDAY"
+            ],
+            "hours": [
+              8
+            ]
+          }
+        },
+        "timeZone": "America/New_York",
+        "enabled": true,
+        "overlapPolicy": "skip",
+        "input": {}
+      }
+    }
+  ],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Read the market regime",
+        "step": {
+          "stepId": "read-regime",
+          "description": "Asks Grok (grok-4.7) to classify today's session and saves one regime read per trading day.\n- Reads SPY and QQQ prior close, pre-market gap and the last five days of moves through an existing Alpaca paper connection.\n- Skips weekends and NYSE holidays unless a test run forces it.\n- Saves trend, chop or event-heavy, the bias, volatility, catalysts, allowed strategies and a size bias that can only reduce trade size.\n- Saves nothing when Grok's answer is not valid, and never writes a second read for the same day.\n- Places no orders.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false,
+            "timeoutMs": 120000
+          }
+        }
+      }
+    ],
+    "edges": [],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}
