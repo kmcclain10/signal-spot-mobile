@@ -1,3 +1,10 @@
+# Signal Desk voice assistant
+- [x] Step 1 — backend: market caches, four read-only tools, capped voice sessions, cached greeting; feature off for members.
+- [x] Step 2 — persona wording, session settings, four tool schemas and tool-call sequencing in src/lib/voice-desk-session.ts. Live text-mode check against the provider: IV question called get_implied_volatility for SPY/QQQ/NVDA and returned the card data; "What should I buy today?" got the owner's redirect with no tool call.
+- [ ] Step 3 — docked orb, desk panel, cards, greeting — waits on the owner sending the step.
+- [ ] Step 4 — cost guards, telemetry, compliance copy — waits on the owner sending the step.
+- [ ] Counsel, Alpaca data-rights and privacy-policy review before members get the desk — waits on the owner.
+
 # Grok-gated bot engine
 - [x] Stage 1 — seven paper/live-labelled tables, XAI_API_KEY and the deterministic risk guard.
 - [x] Stage 2 — engine as app server code (no Edge Functions on this project): pre-market regime, 5-minute scan + risk guard + Grok gate + limit-order executor + position monitor, emergency flatten (engine positions only, owner-confirmed), post-close review; three App Workflows instead of pg_cron. Real grok-4.7 regime row written; simulated-broker tests cover single submission, limit-only entries, level-2 check, Grok failure, take-profit, daily-loss kill switch and scoped flatten. No real order has been placed by this engine.
