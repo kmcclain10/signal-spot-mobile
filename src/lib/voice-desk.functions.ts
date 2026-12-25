@@ -11,7 +11,8 @@ export const voiceMarketTool = createServerFn({ method: "POST" }).middleware([re
   .handler(async ({ data, context }) => {
     const { deskAccess, runVoiceTool } = await import("@/lib/server/voice-desk.server");
     if (!await deskAccess(context.supabase, context.userId)) return { ok: false as const, error: NOT_AVAILABLE };
-    try { return await runVoiceTool(data.tool, data.args, { db: context.supabase, userId: context.userId }); }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    try { return await runVoiceTool(data.tool, data.args, { db: context.supabase, settingsDb: supabaseAdmin, userId: context.userId }); }
     catch { return { ok: false as const, error: "Market data is unavailable right now. Try again in a minute." }; }
   });
 

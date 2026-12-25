@@ -7,7 +7,7 @@ import { IV_NOTE, IV_UNIVERSE, MAX_IV_SYMBOLS, VOICE_MODEL, buildBriefing, clamp
 type Rec = Record<string, any>;
 type Get = (path: string) => Promise<any>;
 type Api = { call: (path: string, method?: string, body?: undefined, marketData?: boolean) => Promise<any> };
-export type DeskDeps = { db: any; get?: Get; now?: Date; fetcher?: typeof fetch };
+export type DeskDeps = { db: any; get?: Get; now?: Date; fetcher?: typeof fetch; /** Service client for the staff-only runtime settings, so members and staff read the same feeds. */ settingsDb?: any };
 const XAI = 'https://api.x.ai';
 const ALLOWED = /^\/(v2\/stocks\/snapshots|v1beta1\/(news|screener\/stocks\/(movers|most-actives)|options\/snapshots\/[A-Z.]{1,6}))$/;
 const must = <T,>(r: { data: T; error: any }, what: string): T => { if (r.error) throw new Error(`Could not ${what}`); return r.data; };
@@ -153,7 +153,7 @@ export async function deskAccess(userDb: any, userId: string): Promise<boolean> 
 }
 const latest = (rows: Rec[], key: string) => rows.map(r => r[key]).filter(Boolean).sort().at(-1) ?? null;
 export async function runVoiceTool(tool: VoiceTool, args: Rec, deps: DeskDeps & { userId?: string }): Promise<ToolResult> {
-  const { db } = deps, now = deps.now ?? new Date(), cfg = await config(db), stockFeed = cfg.stock_feed ?? 'iex';
+  const { db } = deps, now = deps.now ?? new Date(), cfg = await config(deps.settingsDb ?? db), stockFeed = cfg.stock_feed ?? 'iex';
   if (tool === 'get_market_news') {
     const s = normalizeSymbols(args.symbols); if (!s.ok) return s;
     let q = db.from('market_news_cache').select('id,headline,summary,source,url,symbols,created_at_source,fetched_at').order('created_at_source', { ascending: false }).order('id', { ascending: false }).limit(clampInt(args.limit, 5, 1, 10));
@@ -278,7 +278,7 @@ export async function welcomeBriefing(deps: DeskDeps & { userDb: any; userId: st
     });
   } catch { /* the briefing simply omits the index line */ }
   const moverRows: Rec[] = movers.data ?? [], gainer = moverRows.find(r => r.kind === 'gainers' && r.percent_change != null), loser = moverRows.find(r => r.kind === 'losers' && r.percent_change != null);
-  const script = buildBriefing({ fullName: profile.data?.full_name, marketOpen: open, asOf: now.toISOString(), spyPct: tape[0]?.percent_change ?? null, qqqPct: tape[1]?.percent_change ?? null,
+  const script = buildBriefing({ fullName: profile.data?.full_name, marketOpen: open, asOf: new Date(Math.floor(now.getTime() / 300000) * 300000).toISOString(), spyPct: tape[0]?.percent_change ?? null, qqqPct: tape[1]?.percent_change ?? null,
     gainer: gainer ? { symbol: gainer.symbol, percent_change: Number(gainer.percent_change) } : null, loser: loser ? { symbol: loser.symbol, percent_change: Number(loser.percent_change) } : null,
     nextMacro: macro.data?.[0] ?? null, earnings: [...new Set<string>((earnings.data ?? []).map((e: Rec) => String(e.symbol)))] });
   const wantAudio = deps.audio && prefs.data?.briefing_enabled !== false && prefs.data?.muted !== true;
