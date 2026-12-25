@@ -169,6 +169,20 @@
       "when": 1798038593214,
       "tag": "0023_public_first_daily_signal_all_universe",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798179076862,
+      "tag": "0024_bot_engine_grok_gate_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798179251824,
+      "tag": "0025_bot_engine_tighten_grants",
+      "breakpoints": true
     }
   ]
 }

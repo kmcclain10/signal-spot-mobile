@@ -33,6 +33,63 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_daily_pnl: {
+        Row: {
+          capital_spent_usd: number
+          grok_pnl_usd: number
+          id: string
+          llm_spend_usd: number
+          mode: string
+          postclose_summary_md: string | null
+          raw_pnl_usd: number
+          realized_pnl_usd: number
+          trade_date: string
+          trades_count: number
+          unrealized_pnl_usd: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          capital_spent_usd?: number
+          grok_pnl_usd?: number
+          id?: string
+          llm_spend_usd?: number
+          mode?: string
+          postclose_summary_md?: string | null
+          raw_pnl_usd?: number
+          realized_pnl_usd?: number
+          trade_date: string
+          trades_count?: number
+          unrealized_pnl_usd?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          capital_spent_usd?: number
+          grok_pnl_usd?: number
+          id?: string
+          llm_spend_usd?: number
+          mode?: string
+          postclose_summary_md?: string | null
+          raw_pnl_usd?: number
+          realized_pnl_usd?: number
+          trade_date?: string
+          trades_count?: number
+          unrealized_pnl_usd?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_daily_pnl_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       bot_errors: {
         Row: {
           created_at: string
@@ -60,6 +117,107 @@ export type Database = {
           where?: string
         }
         Relationships: []
+      }
+      bot_orders: {
+        Row: {
+          broker_order_id: string | null
+          closed_at: string | null
+          decision_id: string | null
+          direction: string
+          exit_reason: string | null
+          fees_usd: number
+          fill_price: number | null
+          id: string
+          limit_price: number | null
+          mode: string
+          notional_usd: number | null
+          opened_at: string | null
+          option_symbol: string
+          pnl_pct: number | null
+          pnl_usd: number | null
+          qty: number
+          side: string
+          signal_id: string | null
+          slippage_usd: number | null
+          status: string
+          symbol: string
+          trade_date: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          broker_order_id?: string | null
+          closed_at?: string | null
+          decision_id?: string | null
+          direction: string
+          exit_reason?: string | null
+          fees_usd?: number
+          fill_price?: number | null
+          id?: string
+          limit_price?: number | null
+          mode?: string
+          notional_usd?: number | null
+          opened_at?: string | null
+          option_symbol: string
+          pnl_pct?: number | null
+          pnl_usd?: number | null
+          qty: number
+          side: string
+          signal_id?: string | null
+          slippage_usd?: number | null
+          status?: string
+          symbol: string
+          trade_date: string
+          user_id: string
+        }
+        Update: {
+          broker_order_id?: string | null
+          closed_at?: string | null
+          decision_id?: string | null
+          direction?: string
+          exit_reason?: string | null
+          fees_usd?: number
+          fill_price?: number | null
+          id?: string
+          limit_price?: number | null
+          mode?: string
+          notional_usd?: number | null
+          opened_at?: string | null
+          option_symbol?: string
+          pnl_pct?: number | null
+          pnl_usd?: number | null
+          qty?: number
+          side?: string
+          signal_id?: string | null
+          slippage_usd?: number | null
+          status?: string
+          symbol?: string
+          trade_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_orders_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "grok_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_orders_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "bot_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       bot_runs: {
         Row: {
@@ -91,6 +249,250 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      bot_settings: {
+        Row: {
+          account_type: string
+          enabled_strategies: NonNullable<Json>
+          entry_cutoff_et: string
+          flatten_time_et: string
+          is_enabled: boolean
+          iwm_enabled: boolean
+          kill_switch_active: boolean
+          kill_switch_reason: string | null
+          live_confirm: boolean
+          max_allocation_usd: number
+          max_concurrent_positions: number
+          max_daily_loss_usd: number
+          max_position_usd: number
+          max_spread_pct: number
+          max_trades_per_day: number
+          min_open_interest: number
+          min_volume: number
+          mode: string
+          on_llm_error: string
+          universe: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_type?: string
+          enabled_strategies?: NonNullable<Json>
+          entry_cutoff_et?: string
+          flatten_time_et?: string
+          is_enabled?: boolean
+          iwm_enabled?: boolean
+          kill_switch_active?: boolean
+          kill_switch_reason?: string | null
+          live_confirm?: boolean
+          max_allocation_usd?: number
+          max_concurrent_positions?: number
+          max_daily_loss_usd?: number
+          max_position_usd?: number
+          max_spread_pct?: number
+          max_trades_per_day?: number
+          min_open_interest?: number
+          min_volume?: number
+          mode?: string
+          on_llm_error?: string
+          universe?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_type?: string
+          enabled_strategies?: NonNullable<Json>
+          entry_cutoff_et?: string
+          flatten_time_et?: string
+          is_enabled?: boolean
+          iwm_enabled?: boolean
+          kill_switch_active?: boolean
+          kill_switch_reason?: string | null
+          live_confirm?: boolean
+          max_allocation_usd?: number
+          max_concurrent_positions?: number
+          max_daily_loss_usd?: number
+          max_position_usd?: number
+          max_spread_pct?: number
+          max_trades_per_day?: number
+          min_open_interest?: number
+          min_volume?: number
+          mode?: string
+          on_llm_error?: string
+          universe?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      bot_shadow_ab_ledger: {
+        Row: {
+          closed_at: string | null
+          direction: string
+          entry_price: number | null
+          exit_price: number | null
+          exit_reason: string | null
+          id: string
+          mode: string
+          notional_usd: number | null
+          opened_at: string | null
+          option_symbol: string | null
+          pnl_pct: number | null
+          pnl_usd: number | null
+          signal_id: string
+          strategy: string
+          symbol: string
+          track: string
+          trade_date: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          direction: string
+          entry_price?: number | null
+          exit_price?: number | null
+          exit_reason?: string | null
+          id?: string
+          mode?: string
+          notional_usd?: number | null
+          opened_at?: string | null
+          option_symbol?: string | null
+          pnl_pct?: number | null
+          pnl_usd?: number | null
+          signal_id: string
+          strategy: string
+          symbol: string
+          track: string
+          trade_date: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          direction?: string
+          entry_price?: number | null
+          exit_price?: number | null
+          exit_reason?: string | null
+          id?: string
+          mode?: string
+          notional_usd?: number | null
+          opened_at?: string | null
+          option_symbol?: string | null
+          pnl_pct?: number | null
+          pnl_usd?: number | null
+          signal_id?: string
+          strategy?: string
+          symbol?: string
+          track?: string
+          trade_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_shadow_ab_ledger_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "bot_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_shadow_ab_ledger_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      bot_signals: {
+        Row: {
+          created_at: string
+          direction: string
+          id: string
+          metrics: NonNullable<Json>
+          mode: string
+          option_ask: number | null
+          option_bid: number | null
+          option_mid: number | null
+          option_oi: number | null
+          option_spread_pct: number | null
+          option_symbol: string | null
+          option_volume: number | null
+          reason: string | null
+          risk_passed: boolean | null
+          risk_reason: string | null
+          strategy: string
+          symbol: string
+          timeframe: string | null
+          trade_date: string
+          underlying_price: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          direction: string
+          id?: string
+          metrics?: NonNullable<Json>
+          mode?: string
+          option_ask?: number | null
+          option_bid?: number | null
+          option_mid?: number | null
+          option_oi?: number | null
+          option_spread_pct?: number | null
+          option_symbol?: string | null
+          option_volume?: number | null
+          reason?: string | null
+          risk_passed?: boolean | null
+          risk_reason?: string | null
+          strategy: string
+          symbol: string
+          timeframe?: string | null
+          trade_date: string
+          underlying_price?: number | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          direction?: string
+          id?: string
+          metrics?: NonNullable<Json>
+          mode?: string
+          option_ask?: number | null
+          option_bid?: number | null
+          option_mid?: number | null
+          option_oi?: number | null
+          option_spread_pct?: number | null
+          option_symbol?: string | null
+          option_volume?: number | null
+          reason?: string | null
+          risk_passed?: boolean | null
+          risk_reason?: string | null
+          strategy?: string
+          symbol?: string
+          timeframe?: string | null
+          trade_date?: string
+          underlying_price?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_signals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       connections: {
         Row: {
@@ -226,6 +628,137 @@ export type Database = {
           status?: string
           summary?: Json | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      grok_decisions: {
+        Row: {
+          completion_tokens: number | null
+          confidence: number | null
+          created_at: string
+          decision: string
+          est_cost_usd: number | null
+          id: string
+          latency_ms: number | null
+          mode: string
+          model: string
+          prompt_tokens: number | null
+          rationale: string | null
+          raw_json: Json | null
+          risk_flags: string[]
+          signal_id: string
+          size_mult: number | null
+          trade_date: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completion_tokens?: number | null
+          confidence?: number | null
+          created_at?: string
+          decision: string
+          est_cost_usd?: number | null
+          id?: string
+          latency_ms?: number | null
+          mode?: string
+          model: string
+          prompt_tokens?: number | null
+          rationale?: string | null
+          raw_json?: Json | null
+          risk_flags?: string[]
+          signal_id: string
+          size_mult?: number | null
+          trade_date: string
+          user_id: string
+        }
+        Update: {
+          completion_tokens?: number | null
+          confidence?: number | null
+          created_at?: string
+          decision?: string
+          est_cost_usd?: number | null
+          id?: string
+          latency_ms?: number | null
+          mode?: string
+          model?: string
+          prompt_tokens?: number | null
+          rationale?: string | null
+          raw_json?: Json | null
+          risk_flags?: string[]
+          signal_id?: string
+          size_mult?: number | null
+          trade_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grok_decisions_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "bot_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grok_decisions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      grok_regime_daily: {
+        Row: {
+          allowed_strategies: string[]
+          bias: string | null
+          catalysts: NonNullable<Json>
+          completion_tokens: number | null
+          created_at: string
+          est_cost_usd: number | null
+          id: string
+          mode: string
+          model: string
+          prompt_tokens: number | null
+          regime: string
+          risk_notes: string | null
+          size_bias: number | null
+          trade_date: string
+          volatility_regime: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_strategies?: string[]
+          bias?: string | null
+          catalysts?: NonNullable<Json>
+          completion_tokens?: number | null
+          created_at?: string
+          est_cost_usd?: number | null
+          id?: string
+          mode?: string
+          model: string
+          prompt_tokens?: number | null
+          regime: string
+          risk_notes?: string | null
+          size_bias?: number | null
+          trade_date: string
+          volatility_regime?: string | null
+        }
+        Update: {
+          allowed_strategies?: string[]
+          bias?: string | null
+          catalysts?: NonNullable<Json>
+          completion_tokens?: number | null
+          created_at?: string
+          est_cost_usd?: number | null
+          id?: string
+          mode?: string
+          model?: string
+          prompt_tokens?: number | null
+          regime?: string
+          risk_notes?: string | null
+          size_bias?: number | null
+          trade_date?: string
+          volatility_regime?: string | null
         }
         Relationships: []
       }

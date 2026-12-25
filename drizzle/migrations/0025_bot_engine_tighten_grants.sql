@@ -1,0 +1,3 @@
+REVOKE ALL ON public.bot_settings, public.grok_regime_daily, public.bot_signals, public.grok_decisions, public.bot_orders, public.bot_shadow_ab_ledger, public.bot_daily_pnl FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.bot_settings TO authenticated;
+GRANT SELECT ON public.grok_regime_daily, public.bot_signals, public.grok_decisions, public.bot_orders, public.bot_shadow_ab_ledger, public.bot_daily_pnl TO authenticated;
