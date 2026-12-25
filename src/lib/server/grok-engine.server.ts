@@ -323,12 +323,38 @@ function findSignals(settings: Rec, histories: Map<number, Record<string, Rec[]>
   return out;
 }
 
+/**
+ * Positions opened on the account the engine no longer points at (after a paper/live change) keep their stops,
+ * targets and end-of-day flatten. Entries, day caps and the daily record stay with the current account only, and a
+ * failure here never stops the current account from being managed.
+ */
+async function monitorOtherModes(base: Pick<Ctx, 'db' | 'grok' | 'sleep' | 'userId' | 'settings'>, apiFor: any, current: BotMode, force: string | null = null) {
+  const out = { closed: 0, stillOpen: 0, error: null as string | null };
+  for (const mode of (['paper', 'live'] as BotMode[]).filter(m => m !== current)) {
+    try {
+      const left: Rec[] = must(await base.db.from('bot_orders').select('id').eq('user_id', base.userId).eq('mode', mode).in('status', WORKING).limit(1), 'read open bot orders');
+      if (!left.length) continue;
+      const api = await apiFor(base.db, base.userId, undefined, mode), clock = await api.clock();
+      if (clock?.is_open !== true && !force) continue;
+      const now = new Date(clock.timestamp), et = etClock(now);
+      const watch = await monitor({ ...base, api, mode, now, today: et.date, minutes: et.minutes, closeMin: etClock(new Date(clock.next_close)).minutes || 960 }, force);
+      out.closed += watch.closed; out.stillOpen += watch.stillOpen;
+    } catch (error) {
+      out.error = `${mode} account: ${error instanceof Error ? error.message : 'could not be managed'}`;
+      await base.db.from('bot_errors').insert({ user_id: base.userId, where: 'grok-engine other-account monitor', message: out.error });
+    }
+  }
+  return out;
+}
+
 /** One 5-minute pass for one account: manage open positions, then scan, guard, gate and (if approved) enter. */
 export async function runGrokUserCycle(userId: string, deps: EngineDeps = {}) {
   const { db, apiFor, grok, sleep, clock: wall } = await resolve(deps), started = wall();
   const settings: Rec | null = must(await db.from('bot_settings').select('*').eq('user_id', userId).maybeSingle(), 'read bot settings');
   if (!settings) return { status: 'no settings' };
-  const mode = engineMode(settings), api = await apiFor(db, userId, undefined, mode);
+  const mode = engineMode(settings);
+  await monitorOtherModes({ db, grok, sleep, userId, settings }, apiFor, mode);
+  const api = await apiFor(db, userId, undefined, mode);
   const clock = await api.clock();
   if (clock?.is_open !== true) return { status: 'market closed' }; // weekends, holidays and after an early close
   const now = new Date(clock.timestamp), et = etClock(now), closeMin = etClock(new Date(clock.next_close)).minutes || 960;
@@ -401,6 +427,8 @@ export async function flattenGrokEngine(userId: string, deps: EngineDeps = {}) {
     const watch = await monitor({ db, api, grok, sleep, userId, settings, mode, now, today: et.date, minutes: et.minutes, closeMin: etClock(new Date(clock.next_close)).minutes || 960 }, 'kill_switch');
     outcome = { ...outcome, marketOpen: clock.is_open === true, closed: watch.closed, stillOpen: watch.stillOpen };
   } catch (error) { outcome.error = error instanceof Error ? error.message : 'Could not reach the broker'; }
+  const other = await monitorOtherModes({ db, grok, sleep, userId, settings }, apiFor, mode, 'kill_switch');
+  outcome = { ...outcome, closed: outcome.closed + other.closed, stillOpen: outcome.stillOpen + other.stillOpen, error: outcome.error ?? other.error };
   const log = await db.from('bot_errors').insert({ user_id: userId, where: 'grok-engine emergency flatten', message: `Kill switch set (${mode}). Closed ${outcome.closed}, still open ${outcome.stillOpen}${outcome.error ? `; ${outcome.error}` : ''}.`, payload: outcome });
   if (log.error) fail('flatten event log failed');
   return outcome;

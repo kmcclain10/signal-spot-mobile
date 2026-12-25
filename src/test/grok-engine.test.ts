@@ -129,6 +129,30 @@ describe('Grok engine cycle', () => {
     expect(api.calls.some((c: Row) => c.method === 'DELETE' && c.path.startsWith(`/v2/positions/${OPTION}`))).toBe(true);
     expect(api.submitted).toHaveLength(0);
   });
+  it('keeps managing a live position after the engine is switched back to paper', async () => {
+    const db = fakeDb({ bot_settings: [settings({ is_enabled: false })], bot_orders: [{ ...openOrder(), mode: 'live' }] });
+    const paper = fakeApi(), live = fakeApi({ positions: [{ symbol: OPTION, qty: '1', current_price: '1.45' }] });
+    const byMode = { ...deps(db, paper), apiFor: (async (_d: any, _u: any, _x: any, mode: string) => mode === 'live' ? live : paper) as any };
+    await runGrokUserCycle('u1', byMode);
+    expect(live.calls.filter((c: Row) => c.method === 'DELETE').map((c: Row) => c.path)).toEqual([`/v2/positions/${OPTION}?qty=1`]);
+    expect(paper.calls.filter((c: Row) => c.method === 'DELETE')).toHaveLength(0);
+    expect(db.tables.bot_orders[0]).toMatchObject({ mode: 'live', status: 'closed', exit_reason: 'take_profit' });
+  });
+  it('emergency flatten also closes engine positions left on the other account', async () => {
+    const db = fakeDb({ bot_settings: [settings()], bot_orders: [{ ...openOrder(), mode: 'live' }] });
+    const paper = fakeApi(), live = fakeApi({ positions: [{ symbol: OPTION, qty: '1', current_price: '1.10' }] });
+    const outcome = await flattenGrokEngine('u1', { ...deps(db, paper), apiFor: (async (_d: any, _u: any, _x: any, mode: string) => mode === 'live' ? live : paper) as any });
+    expect(outcome).toMatchObject({ killSwitch: true, closed: 1, stillOpen: 0 });
+    expect(db.tables.bot_orders[0].status).toBe('closed');
+  });
+  it('a missing connection for the other account does not stop the current one', async () => {
+    const db = fakeDb({ bot_settings: [settings({ is_enabled: false })], bot_orders: [openOrder(), { ...openOrder(), id: 'o2', signal_id: 's2', mode: 'live' }] });
+    const paper = fakeApi({ positions: [{ symbol: OPTION, qty: '1', current_price: '1.45' }] });
+    await runGrokUserCycle('u1', { ...deps(db, paper), apiFor: (async (_d: any, _u: any, _x: any, mode: string) => { if (mode === 'live') throw new Error('No live connection'); return paper; }) as any });
+    expect(db.tables.bot_orders[0].status).toBe('closed');
+    expect(db.tables.bot_orders[1].status).toBe('open');
+    expect(db.tables.bot_errors).toHaveLength(1);
+  });
   it('emergency flatten sets the kill switch and never closes the whole account', async () => {
     const db = fakeDb({ bot_settings: [settings()], bot_orders: [openOrder()] }), api = fakeApi({ positions: [{ symbol: OPTION, qty: '1', current_price: '1.10' }, { symbol: 'IWM261223C00266000', qty: '2', current_price: '2' }] });
     const outcome = await flattenGrokEngine('u1', deps(db, api));
