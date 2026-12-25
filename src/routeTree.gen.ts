@@ -42,6 +42,7 @@ import { Route as AuthenticatedSignalsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedStrategiesRouteImport } from './routes/_authenticated/strategies'
 import { Route as AuthenticatedTerminalRouteImport } from './routes/_authenticated/terminal'
 import { Route as AuthenticatedTradeRouteImport } from './routes/_authenticated/trade'
+import { Route as ApiVoiceEndRouteImport } from './routes/api/voice-end'
 import { Route as StrategiesIndexRouteImport } from './routes/strategies/index'
 import { Route as StrategiesSlugRouteImport } from './routes/strategies/$slug'
 import { Route as AuthenticatedQuoteSymbolRouteImport } from './routes/_authenticated/quote.$symbol'
@@ -217,6 +218,11 @@ const AuthenticatedTradeRoute = AuthenticatedTradeRouteImport.update({
   path: '/trade',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiVoiceEndRoute = ApiVoiceEndRouteImport.update({
+  id: '/api/voice-end',
+  path: '/api/voice-end',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StrategiesIndexRoute = StrategiesIndexRouteImport.update({
   id: '/strategies/',
   path: '/strategies/',
@@ -295,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/strategies': typeof AuthenticatedStrategiesRoute
   '/terminal': typeof AuthenticatedTerminalRoute
   '/trade': typeof AuthenticatedTradeRoute
+  '/api/voice-end': typeof ApiVoiceEndRoute
   '/strategies/$slug': typeof StrategiesSlugRoute
   '/strategies/': typeof StrategiesIndexRoute
   '/quote/$symbol': typeof AuthenticatedQuoteSymbolRoute
@@ -337,6 +344,7 @@ export interface FileRoutesByTo {
   '/strategies': typeof StrategiesIndexRoute
   '/terminal': typeof AuthenticatedTerminalRoute
   '/trade': typeof AuthenticatedTradeRoute
+  '/api/voice-end': typeof ApiVoiceEndRoute
   '/strategies/$slug': typeof StrategiesSlugRoute
   '/quote/$symbol': typeof AuthenticatedQuoteSymbolRoute
   '/api/public/jobs/iwm-window-strategy': typeof ApiPublicJobsIwmWindowStrategyRoute
@@ -380,6 +388,7 @@ export interface FileRoutesById {
   '/_authenticated/strategies': typeof AuthenticatedStrategiesRoute
   '/_authenticated/terminal': typeof AuthenticatedTerminalRoute
   '/_authenticated/trade': typeof AuthenticatedTradeRoute
+  '/api/voice-end': typeof ApiVoiceEndRoute
   '/strategies/$slug': typeof StrategiesSlugRoute
   '/strategies/': typeof StrategiesIndexRoute
   '/_authenticated/quote/$symbol': typeof AuthenticatedQuoteSymbolRoute
@@ -424,6 +433,7 @@ export interface FileRouteTypes {
     | '/strategies'
     | '/terminal'
     | '/trade'
+    | '/api/voice-end'
     | '/strategies/$slug'
     | '/strategies/'
     | '/quote/$symbol'
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/strategies'
     | '/terminal'
     | '/trade'
+    | '/api/voice-end'
     | '/strategies/$slug'
     | '/quote/$symbol'
     | '/api/public/jobs/iwm-window-strategy'
@@ -508,6 +519,7 @@ export interface FileRouteTypes {
     | '/_authenticated/strategies'
     | '/_authenticated/terminal'
     | '/_authenticated/trade'
+    | '/api/voice-end'
     | '/strategies/$slug'
     | '/strategies/'
     | '/_authenticated/quote/$symbol'
@@ -537,6 +549,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   TermsOfServiceRoute: typeof TermsOfServiceRoute
   WelcomeRoute: typeof WelcomeRoute
+  ApiVoiceEndRoute: typeof ApiVoiceEndRoute
   StrategiesSlugRoute: typeof StrategiesSlugRoute
   StrategiesIndexRoute: typeof StrategiesIndexRoute
   ApiPublicJobsIwmWindowStrategyRoute: typeof ApiPublicJobsIwmWindowStrategyRoute
@@ -779,6 +792,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTradeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/voice-end': {
+      id: '/api/voice-end'
+      path: '/api/voice-end'
+      fullPath: '/api/voice-end'
+      preLoaderRoute: typeof ApiVoiceEndRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/strategies/': {
       id: '/strategies/'
       path: '/strategies'
@@ -898,6 +918,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   TermsOfServiceRoute: TermsOfServiceRoute,
   WelcomeRoute: WelcomeRoute,
+  ApiVoiceEndRoute: ApiVoiceEndRoute,
   StrategiesSlugRoute: StrategiesSlugRoute,
   StrategiesIndexRoute: StrategiesIndexRoute,
   ApiPublicJobsIwmWindowStrategyRoute: ApiPublicJobsIwmWindowStrategyRoute,

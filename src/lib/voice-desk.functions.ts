@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { VOICE_TOOLS } from "@/lib/voice-desk";
+import { VOICE_IDS, VOICE_TOOLS } from "@/lib/voice-desk";
 
 const NOT_AVAILABLE = "The Signal Desk is not available on this account yet.";
 
@@ -38,4 +38,29 @@ export const getWelcomeBriefing = createServerFn({ method: "POST" }).middleware(
     const [{ supabaseAdmin }, desk] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/server/voice-desk.server")]);
     if (!await desk.deskAccess(context.supabase, context.userId)) return { ok: false as const, error: NOT_AVAILABLE };
     return { ok: true as const, ...(await desk.welcomeBriefing({ db: supabaseAdmin, userDb: context.supabase, userId: context.userId, audio: data.audio })) };
+  });
+
+/** Whether this member can see the desk, plus their preferences and today's voice minutes. */
+export const getDeskState = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [{ supabaseAdmin }, desk] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/server/voice-desk.server")]);
+    return desk.deskState(supabaseAdmin, context.supabase, context.userId);
+  });
+
+const prefsInput = z.object({ voice_name: z.enum(VOICE_IDS).optional(), briefing_enabled: z.boolean().optional(), muted: z.boolean().optional(), accent: z.enum(["amber", "cyan", "emerald"]).optional() });
+export const saveDeskPrefs = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => prefsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const desk = await import("@/lib/server/voice-desk.server");
+    if (!await desk.deskAccess(context.supabase, context.userId)) return { ok: false as const };
+    return desk.saveVoicePrefs(context.supabase, context.userId, data);
+  });
+
+/** A cached sample of one built-in voice, so the owner can audition them. */
+export const previewDeskVoice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ voice: z.enum(VOICE_IDS) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const [{ supabaseAdmin }, desk] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/server/voice-desk.server")]);
+    if (!await desk.deskAccess(context.supabase, context.userId)) return { audio_url: null };
+    return desk.voicePreview(supabaseAdmin, data.voice);
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SIGNAL_DESK_INSTRUCTIONS, VOICE_TOOL_DEFINITIONS, ADVICE_REDIRECT, IDENTITY_LINE, buildSessionUpdate, createToolCallHandler, parseToolArgs, pushToTalkRelease, realtimeProtocols, REALTIME_URL } from "@/lib/voice-desk-session";
+import { SIGNAL_DESK_INSTRUCTIONS, VOICE_TOOL_DEFINITIONS, ADVICE_REDIRECT, IDENTITY_LINE, buildSessionUpdate, createToolCallHandler, modelOutput, parseToolArgs, pushToTalkRelease, realtimeProtocols, REALTIME_URL } from "@/lib/voice-desk-session";
 import { VOICE_TOOLS, type ToolResult } from "@/lib/voice-desk";
 
 const ivResult: ToolResult = { ok: true, card_type: "iv", data: { tickers: [{ symbol: "SPY" }] }, spoken_summary: "s", as_of: null, data_note: "n" };
@@ -55,7 +55,12 @@ describe("Signal Desk tool calls", () => {
     expect(ran).toEqual([["get_implied_volatility", { symbols: ["SPY", "QQQ", "NVDA"] }]]);
     expect(cards).toEqual(["iv"]);
     expect(sent.map(e => e.type)).toEqual(["conversation.item.create", "response.create"]);
-    expect(sent[0].item).toEqual({ type: "function_call_output", call_id: "c1", output: JSON.stringify(ivResult) });
+    expect(sent[0].item).toEqual({ type: "function_call_output", call_id: "c1", output: JSON.stringify(modelOutput(ivResult)) });
+  });
+  it("gives the voice one rounded figure per ticker, the same one the card shows", () => {
+    const out = modelOutput({ ok: true, card_type: "iv", as_of: null, data_note: "n", spoken_summary: "s", data: { tickers: [{ symbol: "NVDA", atm_iv: 0.3066, atm_call_iv: 0.301, atm_put_iv: 0.3122, expiration_date: "2026-12-28", underlying_price: 141.06, atm_strike: 141 }], unavailable: [] } });
+    expect(out["tickers"]).toEqual([{ symbol: "NVDA", atm_implied_volatility_percent: 30.7, expiration_date: "2026-12-28", underlying_price: 141.06, atm_strike: 141 }]);
+    expect(JSON.stringify(out)).not.toContain("0.301");
   });
   it("sends every output before a single reply request when calls arrive together", async () => {
     const sent: any[] = []; const release: (() => void)[] = [];
@@ -87,5 +92,25 @@ describe("Signal Desk tool calls", () => {
     expect(outputs.every(o => o.ok === false && typeof o.error === "string")).toBe(true);
     expect(parseToolArgs("")).toEqual({});
     expect(parseToolArgs('"SPY"')).toBeNull();
+  });
+});
+
+import { routeTextQuestion, tickersIn, TEXT_HELP } from "@/lib/voice-desk-session";
+describe("Signal Desk typed questions without voice", () => {
+  it("finds tickers without guessing from ordinary words", () => {
+    expect(tickersIn("What's the IV on SPY, QQQ and NVDA?")).toEqual(["SPY", "QQQ", "NVDA"]);
+    expect(tickersIn("iv on spy and $pltr")).toEqual(["SPY", "PLTR"]);
+    expect(tickersIn("Show me the news")).toEqual([]);
+  });
+  it("matches a question to one read-only tool", () => {
+    expect(routeTextQuestion("What's the IV on SPY, QQQ and NVDA?")).toEqual({ tool: "get_implied_volatility", args: { symbols: ["SPY", "QQQ", "NVDA"] } });
+    expect(routeTextQuestion("top gainers today")).toEqual({ tool: "get_top_movers", args: { list: "gainers" } });
+    expect(routeTextQuestion("any news on TSLA")).toEqual({ tool: "get_market_news", args: { symbols: ["TSLA"] } });
+    expect(routeTextQuestion("upcoming earnings")).toMatchObject({ tool: "get_upcoming_events", args: { include: "earnings" } });
+  });
+  it("redirects trade-advice questions and explains itself otherwise", () => {
+    expect(routeTextQuestion("What should I buy today?")).toEqual({ reply: ADVICE_REDIRECT });
+    expect(routeTextQuestion("Should I buy calls on NVDA?")).toEqual({ reply: ADVICE_REDIRECT });
+    expect(routeTextQuestion("hello")).toEqual({ reply: TEXT_HELP });
   });
 });

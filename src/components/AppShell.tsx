@@ -29,6 +29,7 @@ import { AccountSecurity } from "@/components/AccountSecurity";
 import { getAdminAccess } from '@/lib/admin.functions';
 import { ShieldCheck } from 'lucide-react';
 import { useBotNotifications } from '@/hooks/use-bot-notifications';
+import { SignalDesk } from '@/components/signal-desk/SignalDesk';
 
 const NAV = [
   { to: "/dashboard", label: "Home", icon: Home },
@@ -184,6 +185,8 @@ export function AppShell() {
           </Link>
         ))}
       </nav>
+
+      <SignalDesk />
 
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom">

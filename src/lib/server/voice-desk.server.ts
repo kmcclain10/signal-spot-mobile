@@ -286,3 +286,46 @@ export async function welcomeBriefing(deps: DeskDeps & { userDb: any; userId: st
   return { ...script, cards: { tape, movers: { gainers: moverRows.filter(r => r.kind === 'gainers'), losers: moverRows.filter(r => r.kind === 'losers') }, events: { macro: macro.data ?? [], earnings: earnings.data ?? [] } },
     audio_url, as_of: now.toISOString(), data_note: `${feedNote(stockFeed)} Movers: consolidated screener. Informational market data only — not investment advice.` };
 }
+
+// ---------- Desk screen: availability, preferences, voice preview ----------
+export const VOICE_PREVIEW_LINE = 'Welcome back. Markets are calm this morning. How can I assist you?';
+/** What the docked desk needs to draw itself. Members who cannot use the desk get `available: false` and nothing else. */
+export async function deskState(admin: any, userDb: any, userId: string, now = new Date()) {
+  const [role, cfg] = await Promise.all([userDb.rpc('has_role', { _user_id: userId, _role: 'admin' }), config(admin)]);
+  const staff = !role.error && role.data === true;
+  if (!staff && !(cfg.feature_enabled === true && cfg.global_kill_switch !== true)) return { available: false as const };
+  const [prefs, quota] = await Promise.all([
+    userDb.from('user_voice_prefs').select('voice_name,briefing_enabled,muted,accent,preferred_mode').eq('user_id', userId).maybeSingle(),
+    userDb.from('voice_usage_quotas').select('daily_minute_cap,minutes_used_today,day_key,voice_disabled').eq('user_id', userId).maybeSingle(),
+  ]);
+  let cap = quota.data ? Number(quota.data.daily_minute_cap) : null;
+  if (cap == null) {
+    // No voice session yet: show the allowance the first session will get.
+    const [tier, trial, grant] = await Promise.all([admin.rpc('plan_tier', { _user_id: userId }), admin.from('subscriptions').select('current_period_end').eq('user_id', userId).eq('status', 'trialing').limit(5), admin.from('plan_grants').select('user_id').eq('user_id', userId).limit(1)]);
+    const trialing = (trial.data ?? []).some((s: Rec) => !s.current_period_end || new Date(s.current_period_end) > now) && !(grant.data ?? []).length;
+    cap = tier.data == null ? 0 : trialing ? Number(cfg.trial_daily_minutes ?? 5) : tier.data === 'bots' ? Number(cfg.automation_daily_minutes ?? 20) : Number(cfg.alerts_daily_minutes ?? 10);
+  }
+  const p: Rec = prefs.data ?? {};
+  return { available: true as const, staff_preview: staff && cfg.feature_enabled !== true,
+    prefs: { voice_name: voiceOrDefault(p.voice_name), briefing_enabled: p.briefing_enabled !== false, muted: p.muted === true, accent: ['amber', 'cyan', 'emerald'].includes(p.accent) ? String(p.accent) : 'amber' },
+    quota: { daily_cap: cap, used_today: quota.data && quota.data.day_key === nyseSession(now).date ? Number(quota.data.minutes_used_today) : 0, voice_off: quota.data?.voice_disabled === true || cfg.global_kill_switch === true },
+    idle_seconds: clampInt(cfg.idle_sleep_seconds, 75, 20, 600), hands_free_idle_seconds: clampInt(cfg.hands_free_idle_sleep_seconds, 60, 20, 600) };
+}
+/** Members change only their own voice preferences; the database enforces the same rule. */
+export async function saveVoicePrefs(userDb: any, userId: string, patch: Rec) {
+  must(await userDb.from('user_voice_prefs').upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }), 'save voice preferences');
+  return { ok: true as const };
+}
+/** A short sample of one voice, generated once per voice and replayed from the private cache. */
+export async function voicePreview(admin: any, voice: string, fetcher: typeof fetch = fetch) {
+  return { audio_url: await briefingAudio(admin, VOICE_PREVIEW_LINE, voiceOrDefault(voice), fetcher) };
+}
+/** Signed-in member behind a bearer token, for the one raw endpoint that must survive a page unload. */
+export async function userIdFromBearer(request: Request): Promise<string | null> {
+  const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  const url = process.env['SUPABASE_URL'], key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+  if (!token || token.split('.').length !== 3 || !url || !key) return null;
+  const { createClient } = await import('@supabase/supabase-js');
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).auth.getClaims(token);
+  return !error && typeof data?.claims?.sub === 'string' ? data.claims.sub : null;
+}

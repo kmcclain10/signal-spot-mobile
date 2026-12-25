@@ -166,3 +166,61 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* Signal Desk orb: an original lens-style instrument. Soft glow only; no flashing and no warning red. */
+:root {
+  --desk-amber: oklch(0.77 0.14 70);
+  --desk-amber-edge: oklch(0.5 0.15 30);
+  --desk-cyan: oklch(0.8 0.09 210);
+  --desk-cyan-edge: oklch(0.5 0.09 245);
+  --desk-emerald: oklch(0.78 0.12 160);
+  --desk-emerald-edge: oklch(0.47 0.09 180);
+  --desk-bezel: oklch(0.09 0 0);
+  --desk-bezel-high: oklch(0.27 0 0);
+}
+.desk-orb {
+  --desk-core: var(--desk-amber);
+  --desk-edge: var(--desk-amber-edge);
+  --desk-level: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 26%, var(--desk-bezel-high), var(--desk-bezel) 58%, oklch(0.03 0 0));
+  box-shadow: inset 0 2px 7px oklch(0 0 0 / 0.9), inset 0 -1px 1px oklch(1 0 0 / 0.07), 0 0 0 1px oklch(0.34 0 0), 0 10px 26px oklch(0 0 0 / 0.65);
+}
+.desk-orb[data-accent="cyan"] { --desk-core: var(--desk-cyan); --desk-edge: var(--desk-cyan-edge); }
+.desk-orb[data-accent="emerald"] { --desk-core: var(--desk-emerald); --desk-edge: var(--desk-emerald-edge); }
+.desk-orb-ring {
+  position: absolute;
+  inset: 13%;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklch, var(--desk-core) 30%, transparent);
+  transition: border-color 0.5s ease, box-shadow 0.5s ease;
+}
+.desk-orb-core {
+  width: 36%;
+  height: 36%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 42% 38%, color-mix(in oklch, var(--desk-core) 65%, white), var(--desk-core) 42%, var(--desk-edge) 82%, transparent);
+  box-shadow: 0 0 14px 2px color-mix(in oklch, var(--desk-core) 50%, transparent);
+  animation: desk-breathe 4.6s ease-in-out infinite;
+  transition: opacity 0.5s ease, transform 0.25s ease;
+}
+.desk-orb-pulse { position: absolute; inset: 22%; border-radius: 9999px; border: 1px solid color-mix(in oklch, var(--desk-core) 45%, transparent); opacity: 0; }
+.desk-orb[data-state="listening"] .desk-orb-core { animation: none; transform: scale(0.84); opacity: 1; }
+.desk-orb[data-state="listening"] .desk-orb-ring { border-color: color-mix(in oklch, var(--desk-core) 85%, transparent); box-shadow: 0 0 10px color-mix(in oklch, var(--desk-core) 35%, transparent); }
+.desk-orb[data-state="thinking"] .desk-orb-pulse, .desk-orb[data-state="connecting"] .desk-orb-pulse { animation: desk-ripple 2.6s ease-out infinite; }
+.desk-orb[data-state="thinking"] .desk-orb-pulse + .desk-orb-pulse, .desk-orb[data-state="connecting"] .desk-orb-pulse + .desk-orb-pulse { animation-delay: 1.3s; }
+.desk-orb[data-state="speaking"] .desk-orb-core { animation: none; opacity: 1; transform: scale(calc(1 + var(--desk-level) * 0.5)); }
+.desk-orb[data-state="speaking"] .desk-orb-ring { border-color: color-mix(in oklch, var(--desk-core) calc(40% + var(--desk-level) * 50%), transparent); transform: scale(calc(1 + var(--desk-level) * 0.08)); }
+.desk-orb[data-state="muted"] .desk-orb-core { animation: none; opacity: 0.28; }
+.desk-orb[data-state="sleeping"] .desk-orb-core { animation-duration: 8s; filter: brightness(0.45); }
+.desk-orb[data-state="sleeping"] .desk-orb-ring { border-color: color-mix(in oklch, var(--desk-core) 12%, transparent); }
+@keyframes desk-breathe { 0%, 100% { opacity: 0.7; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes desk-ripple { 0% { opacity: 0.55; transform: scale(0.7); } 100% { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) {
+  .desk-orb-core, .desk-orb-pulse { animation: none !important; }
+  .desk-orb[data-state="speaking"] .desk-orb-core, .desk-orb[data-state="speaking"] .desk-orb-ring { transform: none; }
+  .desk-orb[data-state="thinking"] .desk-orb-pulse:first-of-type, .desk-orb[data-state="connecting"] .desk-orb-pulse:first-of-type { opacity: 0.5; }
+}

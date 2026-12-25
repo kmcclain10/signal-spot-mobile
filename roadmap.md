@@ -1,7 +1,7 @@
 # Signal Desk voice assistant
 - [x] Step 1 — backend: market caches, four read-only tools, capped voice sessions, cached greeting; feature off for members.
 - [x] Step 2 — persona wording, session settings, four tool schemas and tool-call sequencing in src/lib/voice-desk-session.ts. Live text-mode check against the provider: IV question called get_implied_volatility for SPY/QQQ/NVDA and returned the card data; "What should I buy today?" got the owner's redirect with no tool call.
-- [ ] Step 3 — docked orb, desk panel, cards, greeting — waits on the owner sending the step.
+- [x] Step 3 — docked orb (staff preview only while the switch is off), desk panel, four answer cards, once-per-sign-in greeting with cached audio, push-to-talk, hands-free, typed questions with a no-voice fallback, idle auto-sleep, page-close ending. Browser-checked signed in as the owner with a live voice session: typed IV question, advice redirect, movers, a spoken news question through push-to-talk, hands-free toggle, voice preview, auto-sleep and the 384px phone layout. Not checked: a real phone microphone/speaker, iOS Safari, hands-free conversation with real speech, hidden-tab and page-close endings, busy/quota messages on screen, wake phrase (not built).
 - [ ] Step 4 — cost guards, telemetry, compliance copy — waits on the owner sending the step.
 - [ ] Counsel, Alpaca data-rights and privacy-policy review before members get the desk — waits on the owner.
 
