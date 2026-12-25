@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getBotsOverview } from "@/lib/bots.functions";
 import { saveIwmSettings, acknowledgeIwmReview } from "@/lib/iwm.functions";
-import { allocationSummary, botHealth, runStats } from "@/lib/bots-rules";
+import { allocationSummary, botHealth, ledgerSummary, runStats } from "@/lib/bots-rules";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,69 @@ export const Route = createFileRoute("/_authenticated/bots")({
 const cash = (v: unknown) => Number(v ?? 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const time = (v: string) => new Date(v).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
 const HEALTH_TONE: Record<string, string> = { running: "text-gain", paused: "text-warning", offline: "text-destructive", disabled: "text-muted-foreground" };
+type EngineOrder = { id: string; mode: string; trade_date: string; symbol: string; direction: string; qty: number; fill_price: number | null; exit_price: number | null; status: string; exit_reason: string | null; pnl_usd: number | null; pnl_pct: number | null; opened_at: string | null };
+
+function EngineLedger({ orders, settings }: { orders: EngineOrder[]; settings: { mode: string; live_confirm: boolean; is_enabled: boolean } | null }) {
+  const active: "paper" | "live" = settings?.mode === "live" && settings.live_confirm ? "live" : "paper";
+  const [view, setView] = useState<"paper" | "live">(active);
+  const rows = orders.filter((o) => o.mode === view);
+  const s = ledgerSummary(orders, view);
+  const kpis: [string, string, string][] = [
+    ["Wins", String(s.wins), "text-gain"], ["Losses", String(s.losses), "text-loss"],
+    ["Total gains", cash(s.grossWinUsd), "text-gain"], ["Total losses", cash(s.grossLossUsd), "text-loss"],
+    ["Net result", cash(s.netUsd), s.netUsd > 0 ? "text-gain" : s.netUsd < 0 ? "text-loss" : ""], ["Closed / open", `${s.closed} / ${s.open}`, ""],
+  ];
+  return (
+    <section aria-labelledby="engine-heading" className="space-y-4 rounded-lg border bg-card p-4">
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="engine-heading" className="font-semibold">Rule-filtered options engine</h2>
+          <ModeBadge mode={view} />
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          We scan SPY, QQQ and large-cap stocks against our published strategy rules. A rule-based pre-trade filter and regime classifier (xAI Grok) can only skip or reduce a qualifying setup; it cannot raise the risk caps. It is not personalized investment advice.
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{settings?.is_enabled ? "Engine on" : "Engine off"} • currently set to the {active} account</p>
+      </div>
+      <div role="group" aria-label="Account shown" className="inline-flex rounded-md border p-0.5">
+        {(["paper", "live"] as const).map((m) => (
+          <Button key={m} size="sm" variant={view === m ? "secondary" : "ghost"} aria-pressed={view === m} onClick={() => setView(m)}>{m === "paper" ? "Paper" : "Live"}</Button>
+        ))}
+      </div>
+      <div>
+        <h3 className="mb-2 flex items-center gap-2 text-sm font-medium">Results — all closed trades<ModeBadge mode={view} /></h3>
+        <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+          {kpis.map(([label, value, tone]) => (
+            <div key={label} data-testid="ledger-kpi" className="min-w-0 rounded-md border p-2.5"><p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{label}<ModeBadge mode={view} /></p><p className={cn("num mt-1 font-semibold", tone)}>{value}</p></div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">Every closed trade is counted, losing trades included. {s.breakeven > 0 && `${s.breakeven} closed at breakeven. `}Past results do not guarantee future outcomes.</p>
+      </div>
+      <div>
+        <h3 className="mb-2 flex items-center gap-2 text-sm font-medium">Trade ledger<ModeBadge mode={view} /></h3>
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">No {view} trades recorded yet.</p> : (
+          <ul className="max-h-96 overflow-y-auto">
+            {rows.map((o) => {
+              const pnl = o.pnl_usd == null ? null : Number(o.pnl_usd);
+              return (
+                <li key={o.id} data-testid="ledger-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-b py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-1.5 font-medium"><ModeBadge mode={view} />{o.symbol} {o.direction} × {o.qty}</p>
+                    <p className="mt-0.5 break-words text-muted-foreground">{o.opened_at ? time(o.opened_at) : o.trade_date} • {o.status}{o.exit_reason ? ` • ${o.exit_reason.replace(/_/g, " ")}` : ""}</p>
+                    {o.fill_price != null && <p className="num text-muted-foreground">In {cash(o.fill_price)}{o.exit_price != null && <> • Out {cash(o.exit_price)}</>}</p>}
+                  </div>
+                  <p className={cn("num shrink-0 text-right font-semibold", pnl == null ? "text-muted-foreground" : pnl > 0 ? "text-gain" : pnl < 0 ? "text-loss" : "")}>
+                    {pnl == null ? "—" : cash(pnl)}{pnl != null && o.pnl_pct != null && <span className="block font-normal">{Number(o.pnl_pct).toFixed(1)}%</span>}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function BotsPage() {
   const confirmation = useAccountConfirmation();
@@ -160,6 +223,8 @@ function BotsPage() {
         </Button>
       </section>
 
+      <EngineLedger orders={data.engineOrders} settings={data.engineSettings} />
+
       <SeparateBots userId={user.id} />
       <Button asChild variant="ghost" className="h-auto w-full justify-start gap-3 border py-4">
         <Link to="/strategies">
@@ -167,6 +232,24 @@ function BotsPage() {
           <span className="min-w-0 whitespace-normal text-left">Strategy playbook<span className="mt-0.5 block text-xs font-normal text-muted-foreground">11 rule-based strategies — published entry and exit rules</span></span>
         </Link>
       </Button>
+      {data.isAdmin && (
+        <aside data-testid="counsel-gate-note" aria-label="Staff notice" className="flex flex-wrap items-start gap-2 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+          <span className="num shrink-0 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-widest">STAFF ONLY</span>
+          <span className="min-w-0">Pre-launch gate: live customer-facing auto-trading and AI trade rationales need securities counsel sign-off before we open paid live-automation signups to external subscribers.</span>
+        </aside>
+      )}
+      <footer aria-label="Risk and brokerage disclosures" className="space-y-2 border-t pt-4 text-xs leading-relaxed text-muted-foreground">
+        <ul className="list-disc space-y-1.5 pl-4">
+          <li>Options trading involves substantial risk of loss and is not suitable for every investor.</li>
+          <li>Single-leg long calls and puts require Alpaca Options Level 2 or higher approval. Accounts under $25,000 are subject to FINRA Pattern Day Trader (PDT) limits on margin accounts, whereas cash accounts settle options T+1 without PDT restrictions.</li>
+          <li>Automated execution runs strictly against published rule parameters and user-configured risk caps; The Signal Spot does not provide personalized investment advice.</li>
+        </ul>
+        <p className="flex flex-wrap gap-x-4 gap-y-1">
+          <Link to="/terms" className="text-primary underline">Terms</Link>
+          <Link to="/privacy" className="text-primary underline">Privacy</Link>
+          <Link to="/risk" className="text-primary underline">Risk disclosure</Link>
+        </p>
+      </footer>
     </div>
   );
 }

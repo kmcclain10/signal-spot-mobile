@@ -38,3 +38,19 @@ export function allocationSummary(settings: Record<string, any>, state: Record<s
     dailyLossLimit: Number(settings.max_daily_loss ?? 100),
   };
 }
+
+export type LedgerRow = { mode: string; status: string; pnl_usd: number | string | null };
+/**
+ * Summary of one account's engine ledger. Every closed trade counts — losses are never dropped —
+ * and paper and live rows are never combined.
+ */
+export function ledgerSummary(rows: LedgerRow[], mode: "paper" | "live") {
+  const closed = rows.filter((r) => r.mode === mode && r.status === "closed" && r.pnl_usd != null).map((r) => Number(r.pnl_usd));
+  const wins = closed.filter((p) => p > 0), losses = closed.filter((p) => p < 0);
+  const sum = (a: number[]) => Math.round(a.reduce((t, p) => t + p, 0) * 100) / 100;
+  return {
+    closed: closed.length, wins: wins.length, losses: losses.length, breakeven: closed.length - wins.length - losses.length,
+    grossWinUsd: sum(wins), grossLossUsd: sum(losses), netUsd: sum(closed),
+    open: rows.filter((r) => r.mode === mode && ["pending", "submitted", "open", "closing"].includes(r.status)).length,
+  };
+}

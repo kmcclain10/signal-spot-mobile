@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allocationSummary, botHealth, runStats } from "@/lib/bots-rules";
+import { allocationSummary, botHealth, ledgerSummary, runStats } from "@/lib/bots-rules";
 
 // Monday 2026-10-19, 11:00 ET = 15:00 UTC (inside market hours)
 const marketOpen = new Date("2026-10-19T15:00:00Z");
@@ -54,5 +54,20 @@ describe("allocationSummary", () => {
   it("caps progress at 100% and defaults to the starting bankroll", () => {
     expect(allocationSummary(settings, { balance: 30000 }).progressPct).toBe(100);
     expect(allocationSummary(settings, null).balance).toBe(200);
+  });
+});
+
+describe("ledgerSummary", () => {
+  const rows = [
+    { mode: "paper", status: "closed", pnl_usd: 40 }, { mode: "paper", status: "closed", pnl_usd: "-30.5" },
+    { mode: "paper", status: "closed", pnl_usd: -12 }, { mode: "paper", status: "closed", pnl_usd: 0 },
+    { mode: "paper", status: "open", pnl_usd: null }, { mode: "paper", status: "canceled", pnl_usd: null },
+    { mode: "live", status: "closed", pnl_usd: 500 },
+  ];
+  it("counts losses alongside wins and nets them", () => {
+    expect(ledgerSummary(rows, "paper")).toEqual({ closed: 4, wins: 1, losses: 2, breakeven: 1, grossWinUsd: 40, grossLossUsd: -42.5, netUsd: -2.5, open: 1 });
+  });
+  it("never blends paper and live results", () => {
+    expect(ledgerSummary(rows, "live")).toMatchObject({ closed: 1, wins: 1, losses: 0, netUsd: 500 });
   });
 });
