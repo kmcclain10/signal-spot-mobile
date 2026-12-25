@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Bot, ShieldCheck, Library, ChevronRight } from "lucide-react";
+import { Bot, Library, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getBotsOverview } from "@/lib/bots.functions";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { useAccountConfirmation } from "@/components/AccountSecurity";
 import { sensitiveIwmChange } from "@/lib/account-rules";
 import { SeparateBots, separateBotsOptions } from "@/components/SeparateBots";
+import { ModeBadge, SimulationBanner } from "@/components/common";
 
 const options = queryOptions({ queryKey: ["bots-overview"], queryFn: () => getBotsOverview(), refetchInterval: 30000 });
 export const Route = createFileRoute("/_authenticated/bots")({
@@ -24,9 +25,9 @@ export const Route = createFileRoute("/_authenticated/bots")({
   head: () => ({
     meta: [
       { title: "Bots | The Signal Spot" },
-      { name: "description", content: "Control your paper trading bots: allocation, health, run history and safety switches." },
+      { name: "description", content: "Bot controls with clearly labeled paper and live accounts: allocation, health, run history and safety switches." },
       { property: "og:title", content: "Bots | The Signal Spot" },
-      { property: "og:description", content: "Paper bot allocation, controls and run health." },
+      { property: "og:description", content: "Bot allocation, controls and run health, labeled paper or live." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -70,12 +71,14 @@ function BotsPage() {
   const health = botHealth(now, settings, data.state);
   const alloc = allocationSummary(settings, data.state);
   const stats = runStats(data.runs);
+  const mode = data.settings?.trading_env === "live" ? "live" : "paper";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      <SimulationBanner />
       <header>
         <h1 className="text-2xl font-semibold">Bots</h1>
-        <p className="mt-1 text-sm text-muted-foreground">IWM follows your selected account. Pulse bots remain on paper.</p>
+        <p className="mt-1 text-sm text-muted-foreground">We run each bot on its published rules in the Alpaca account you select. Every figure below is labeled paper or live; the two are never combined.</p>
       </header>
 
       <section className="space-y-5 rounded-lg border bg-card p-4">
@@ -83,9 +86,9 @@ function BotsPage() {
           <div className="flex items-start gap-3">
             <span className="mt-0.5 rounded-md bg-primary/15 p-2 text-primary"><Bot className="size-5" /></span>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-semibold">IWM 9/20 Momentum</h2>
-                <span className="flex items-center gap-1 text-xs font-semibold text-gain"><ShieldCheck className="size-3.5" />{data.settings?.trading_env === "live" ? "LIVE" : "PAPER"}</span>
+                <ModeBadge mode={mode} />
               </div>
               <p className={cn("mt-1 text-sm font-medium", HEALTH_TONE[health.status])}>{health.detail}</p>
             </div>
@@ -99,19 +102,19 @@ function BotsPage() {
         {data.state?.needs_review && (
           <div className="space-y-2 border-l-2 border-destructive bg-destructive/10 p-3 text-sm text-destructive">
             <p><strong>New trades paused:</strong> {data.state.needs_review}. Check your Alpaca positions, then confirm.</p>
-            <Button size="sm" variant="outline" disabled={busy} onClick={async () => { setBusy(true); try { await acknowledge(); await qc.invalidateQueries({ queryKey: options.queryKey }); toast.success("Bot may trade again"); } finally { setBusy(false); } }}>I've checked — resume trading</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={async () => { setBusy(true); try { await acknowledge(); await qc.invalidateQueries({ queryKey: options.queryKey }); toast.success("Review confirmed; entries resumed"); } finally { setBusy(false); } }}>Confirm positions and resume</Button>
           </div>
         )}
 
         <div>
-          <h3 className="mb-3 text-sm font-medium">Allocation</h3>
-          <div className="grid grid-cols-3 gap-3 text-sm">
-            <div><p className="text-xs text-muted-foreground">Bankroll</p><p className="num mt-1 font-semibold">{cash(alloc.allocated)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Balance</p><p className="num mt-1 font-semibold">{cash(alloc.balance)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Banked</p><p className="num mt-1 font-semibold text-banked">{cash(alloc.banked)}</p></div>
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">Allocation<ModeBadge mode={mode} /></h3>
+          <div className="grid grid-cols-3 gap-2 text-sm">
+            <div className="min-w-0 rounded-md border p-2.5"><p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">Bankroll<ModeBadge mode={mode} /></p><p className="num mt-1 font-semibold">{cash(alloc.allocated)}</p></div>
+            <div className="min-w-0 rounded-md border p-2.5"><p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">Balance<ModeBadge mode={mode} /></p><p className="num mt-1 font-semibold">{cash(alloc.balance)}</p></div>
+            <div className="min-w-0 rounded-md border p-2.5"><p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">Banked<ModeBadge mode={mode} /></p><p className="num mt-1 font-semibold text-banked">{cash(alloc.banked)}</p></div>
           </div>
           <Progress aria-label="Progress to bank trigger" className="mt-3" value={alloc.progressPct} />
-          <p className="mt-1 text-xs text-muted-foreground">Banks profits at {cash(alloc.trigger)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Journal banking threshold: {cash(alloc.trigger)}</p>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4">
@@ -124,11 +127,11 @@ function BotsPage() {
           </div>
           {settings.kill_switch
             ? <p className="text-sm font-medium text-destructive">Kill switch on — turn Enabled back on to resume</p>
-            : <Button variant="destructive" size="sm" disabled={busy} onClick={() => { if (confirm("Stop the bot now? It cancels its working order, sells its open position and turns itself off.")) persist({ kill_switch: true }); }}>Kill switch</Button>}
+            : <Button variant="destructive" size="sm" disabled={busy} onClick={() => { if (confirm("Stop the bot now? We cancel its working order, request a sale of its open position and turn the bot off.")) persist({ kill_switch: true }); }}>Kill switch</Button>}
         </div>
 
         <div className="border-t pt-4">
-          <h3 className="mb-2 text-sm font-medium">Run health</h3>
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-medium">Run health<ModeBadge mode={mode} /></h3>
           <p className="text-sm text-muted-foreground">
             {stats.total ? `${(stats.successRate * 100).toFixed(1)}% of the last ${stats.total} checks succeeded • average ${(stats.avgDurationMs / 1000).toFixed(1)}s per check` : "No checks recorded yet"}
             {data.state?.last_success_at && <> • last success {time(data.state.last_success_at)}</>}
@@ -136,7 +139,7 @@ function BotsPage() {
           {stats.failures > 0 && (
             <div className="mt-3 max-h-40 overflow-y-auto">
               {data.runs.filter((r) => !r.ok).slice(0, 5).map((r) => (
-                <p key={r.started_at} className="border-b py-2 text-xs text-destructive">{time(r.started_at)} — {r.error}</p>
+                <p key={r.started_at} className="flex items-start gap-2 border-b py-2 text-xs text-destructive"><ModeBadge mode={mode} /><span className="min-w-0 break-words">{time(r.started_at)} — {r.error}</span></p>
               ))}
             </div>
           )}
@@ -145,7 +148,7 @@ function BotsPage() {
               <h4 className="mb-1 text-xs font-semibold text-muted-foreground">Recent errors</h4>
               <div className="max-h-40 overflow-y-auto">
                 {data.errors.slice(0, 5).map((e) => (
-                  <p key={e.created_at + e.where} className="border-b py-2 text-xs text-muted-foreground">{time(e.created_at)} • {e.where} — {e.message}</p>
+                  <p key={e.created_at + e.where} className="flex items-start gap-2 border-b py-2 text-xs text-muted-foreground"><ModeBadge mode={mode} /><span className="min-w-0 break-words">{time(e.created_at)} • {e.where} — {e.message}</span></p>
                 ))}
               </div>
             </div>
@@ -161,7 +164,7 @@ function BotsPage() {
       <Button asChild variant="ghost" className="h-auto w-full justify-start gap-3 border py-4">
         <Link to="/strategies">
           <Library className="size-5 text-primary" />
-          <span className="min-w-0 whitespace-normal text-left">Strategy playbook<span className="mt-0.5 block text-xs font-normal text-muted-foreground">11 executable strategies — current entry and exit rules</span></span>
+          <span className="min-w-0 whitespace-normal text-left">Strategy playbook<span className="mt-0.5 block text-xs font-normal text-muted-foreground">11 rule-based strategies — published entry and exit rules</span></span>
         </Link>
       </Button>
     </div>

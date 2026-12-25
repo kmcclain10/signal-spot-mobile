@@ -80,3 +80,31 @@ export function LoadingRows({ n = 4 }: { n?: number }) {
     </div>
   );
 }
+
+/** Account label shown on every bot result, row and figure. Paper and live are never shown under one unlabeled figure. */
+export function ModeBadge({ mode, className }: { mode: "paper" | "live"; className?: string }) {
+  const live = mode === "live";
+  return (
+    <span
+      data-testid="mode-badge"
+      className={cn(
+        "num inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-widest",
+        live ? "border-loss bg-loss text-loss-foreground" : "border-warning/60 bg-warning/10 text-warning",
+        className,
+      )}
+    >
+      {live ? "LIVE" : "PAPER"}
+    </span>
+  );
+}
+
+export const SIMULATION_NOTICE =
+  "PAPER SIMULATION / INTERNAL TEST ACCOUNT — Simulated or internal test executions are shown for transparency and software evaluation. Past results do not guarantee future outcomes.";
+/** Always-visible notice above paper or internal-test results. It has no close control by design. */
+export function SimulationBanner() {
+  return (
+    <div role="note" aria-label="Paper simulation notice" className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-foreground sm:text-sm">
+      {SIMULATION_NOTICE}
+    </div>
+  );
+}
