@@ -40,4 +40,4 @@
 - Customer admin handlers verify database roles before privileged reads; support notes are staff-only and billing changes stay in Stripe.
 - Background alerts use owner-scoped FCM devices and a trigger-created service-only leased queue; messaging workers never cache trading pages.
 - EMA scanner: pure math in ema-cross-scan.ts, batched/cached Alpaca downloads in ema-scan.server.ts; read-only, links to Trade via search.
-- Grok bot engine: all caps in pure src/lib/risk-guard.ts; models only shrink or skip trades; no Edge Functions here.
+- Grok engine: caps in risk-guard.ts; models only shrink/skip; Workflows; closes own trades only.

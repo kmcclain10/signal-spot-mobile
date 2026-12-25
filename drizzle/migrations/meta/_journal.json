@@ -183,6 +183,13 @@
       "when": 1798179251824,
       "tag": "0025_bot_engine_tighten_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798180606664,
+      "tag": "0026_bot_engine_execution_columns",
+      "breakpoints": true
     }
   ]
 }

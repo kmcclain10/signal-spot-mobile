@@ -124,6 +124,8 @@ export type Database = {
           closed_at: string | null
           decision_id: string | null
           direction: string
+          exit_broker_order_id: string | null
+          exit_price: number | null
           exit_reason: string | null
           fees_usd: number
           fill_price: number | null
@@ -133,6 +135,7 @@ export type Database = {
           notional_usd: number | null
           opened_at: string | null
           option_symbol: string
+          peak_pnl_pct: number | null
           pnl_pct: number | null
           pnl_usd: number | null
           qty: number
@@ -150,6 +153,8 @@ export type Database = {
           closed_at?: string | null
           decision_id?: string | null
           direction: string
+          exit_broker_order_id?: string | null
+          exit_price?: number | null
           exit_reason?: string | null
           fees_usd?: number
           fill_price?: number | null
@@ -159,6 +164,7 @@ export type Database = {
           notional_usd?: number | null
           opened_at?: string | null
           option_symbol: string
+          peak_pnl_pct?: number | null
           pnl_pct?: number | null
           pnl_usd?: number | null
           qty: number
@@ -175,6 +181,8 @@ export type Database = {
           closed_at?: string | null
           decision_id?: string | null
           direction?: string
+          exit_broker_order_id?: string | null
+          exit_price?: number | null
           exit_reason?: string | null
           fees_usd?: number
           fill_price?: number | null
@@ -184,6 +192,7 @@ export type Database = {
           notional_usd?: number | null
           opened_at?: string | null
           option_symbol?: string
+          peak_pnl_pct?: number | null
           pnl_pct?: number | null
           pnl_usd?: number | null
           qty?: number
@@ -346,8 +355,10 @@ export type Database = {
           notional_usd: number | null
           opened_at: string | null
           option_symbol: string | null
+          peak_pnl_pct: number | null
           pnl_pct: number | null
           pnl_usd: number | null
+          qty: number | null
           signal_id: string
           strategy: string
           symbol: string
@@ -367,8 +378,10 @@ export type Database = {
           notional_usd?: number | null
           opened_at?: string | null
           option_symbol?: string | null
+          peak_pnl_pct?: number | null
           pnl_pct?: number | null
           pnl_usd?: number | null
+          qty?: number | null
           signal_id: string
           strategy: string
           symbol: string
@@ -387,8 +400,10 @@ export type Database = {
           notional_usd?: number | null
           opened_at?: string | null
           option_symbol?: string | null
+          peak_pnl_pct?: number | null
           pnl_pct?: number | null
           pnl_usd?: number | null
+          qty?: number | null
           signal_id?: string
           strategy?: string
           symbol?: string
@@ -415,6 +430,7 @@ export type Database = {
       }
       bot_signals: {
         Row: {
+          bar_time: string | null
           created_at: string
           direction: string
           id: string
@@ -439,6 +455,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bar_time?: string | null
           created_at?: string
           direction: string
           id?: string
@@ -462,6 +479,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          bar_time?: string | null
           created_at?: string
           direction?: string
           id?: string

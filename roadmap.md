@@ -1,3 +1,10 @@
+# Grok-gated bot engine
+- [x] Stage 1 — seven paper/live-labelled tables, XAI_API_KEY and the deterministic risk guard.
+- [x] Stage 2 — engine as app server code (no Edge Functions on this project): pre-market regime, 5-minute scan + risk guard + Grok gate + limit-order executor + position monitor, emergency flatten (engine positions only, owner-confirmed), post-close review; three App Workflows instead of pg_cron. Real grok-4.7 regime row written; simulated-broker tests cover single submission, limit-only entries, level-2 check, Grok failure, take-profit, daily-loss kill switch and scoped flatten. No real order has been placed by this engine.
+- [ ] Publish so the schedules start, then run the workflow test runs from More > Workflows — waits on the owner.
+- [ ] /bots controls for the new engine (settings, kill switch / emergency flatten button, signals, decisions, A/B and daily review) — not requested yet; flattenGrokBot server function is ready for the button.
+- [ ] Daily rsi2 and donchian are stored as settings but not scanned intraday — needs a decision if they should trade.
+
 # Terminal
 - [x] Add protected layout-only Terminal, coordinated palette, More link, mobile panels and local command recall.
 - [x] Verify signed-in desktop, 320px/390px phones, More link, unchanged five tabs, pinned command, history reload and signed-out protection; 254 tests pass. No data or order endpoints in this stage.

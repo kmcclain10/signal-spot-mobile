@@ -49,6 +49,7 @@ import { Route as ApiPublicJobsIwmWindowStrategyRouteImport } from './routes/api
 import { Route as ApiPublicJobsPulseBotsRouteImport } from './routes/api/public/jobs/pulse-bots'
 import { Route as ApiPublicJobsScanRouteImport } from './routes/api/public/jobs/scan'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -254,6 +255,12 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiWorkflowsWorkflowIdStepsRoute =
+  ApiWorkflowsWorkflowIdStepsRouteImport.update({
+    id: '/api/workflows/$workflowId/steps',
+    path: '/api/workflows/$workflowId/steps',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -295,6 +302,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/pulse-bots': typeof ApiPublicJobsPulseBotsRoute
   '/api/public/jobs/scan': typeof ApiPublicJobsScanRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -335,6 +343,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/pulse-bots': typeof ApiPublicJobsPulseBotsRoute
   '/api/public/jobs/scan': typeof ApiPublicJobsScanRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -378,6 +387,7 @@ export interface FileRoutesById {
   '/api/public/jobs/pulse-bots': typeof ApiPublicJobsPulseBotsRoute
   '/api/public/jobs/scan': typeof ApiPublicJobsScanRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -421,6 +431,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/pulse-bots'
     | '/api/public/jobs/scan'
     | '/api/public/payments/webhook'
+    | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -461,6 +472,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/pulse-bots'
     | '/api/public/jobs/scan'
     | '/api/public/payments/webhook'
+    | '/api/workflows/$workflowId/steps'
   id:
     | '__root__'
     | '/'
@@ -503,6 +515,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/pulse-bots'
     | '/api/public/jobs/scan'
     | '/api/public/payments/webhook'
+    | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -530,6 +543,7 @@ export interface RootRouteChildren {
   ApiPublicJobsPulseBotsRoute: typeof ApiPublicJobsPulseBotsRoute
   ApiPublicJobsScanRoute: typeof ApiPublicJobsScanRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -814,6 +828,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/workflows/$workflowId/steps': {
+      id: '/api/workflows/$workflowId/steps'
+      path: '/api/workflows/$workflowId/steps'
+      fullPath: '/api/workflows/$workflowId/steps'
+      preLoaderRoute: typeof ApiWorkflowsWorkflowIdStepsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -883,6 +904,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsPulseBotsRoute: ApiPublicJobsPulseBotsRoute,
   ApiPublicJobsScanRoute: ApiPublicJobsScanRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
