@@ -190,6 +190,20 @@
       "when": 1798180606664,
       "tag": "0026_bot_engine_execution_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798187947656,
+      "tag": "0027_signal_desk_voice_backend",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798188159470,
+      "tag": "0028_signal_desk_settle_fix",
+      "breakpoints": true
     }
   ]
 }

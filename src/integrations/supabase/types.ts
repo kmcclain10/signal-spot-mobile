@@ -512,6 +512,31 @@ export type Database = {
           },
         ]
       }
+      briefing_audio_cache: {
+        Row: {
+          char_count: number
+          created_at: string
+          storage_path: string
+          text_hash: string
+          voice_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          char_count: number
+          created_at?: string
+          storage_path: string
+          text_hash: string
+          voice_name: string
+        }
+        Update: {
+          char_count?: number
+          created_at?: string
+          storage_path?: string
+          text_hash?: string
+          voice_name?: string
+        }
+        Relationships: []
+      }
       connections: {
         Row: {
           config: NonNullable<Json>
@@ -1201,6 +1226,147 @@ export type Database = {
           strike?: number
           user_id?: string
           window?: number
+        }
+        Relationships: []
+      }
+      market_events_cache: {
+        Row: {
+          country: string | null
+          eps_actual: number | null
+          eps_estimated: number | null
+          event_date: string
+          event_key: string
+          event_time: string | null
+          event_type: string
+          fetched_at: string
+          id: string
+          impact: string | null
+          revenue_actual: number | null
+          revenue_estimated: number | null
+          source: string
+          symbol: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          country?: string | null
+          eps_actual?: number | null
+          eps_estimated?: number | null
+          event_date: string
+          event_key: string
+          event_time?: string | null
+          event_type: string
+          fetched_at?: string
+          id?: string
+          impact?: string | null
+          revenue_actual?: number | null
+          revenue_estimated?: number | null
+          source: string
+          symbol?: string | null
+          title: string
+        }
+        Update: {
+          country?: string | null
+          eps_actual?: number | null
+          eps_estimated?: number | null
+          event_date?: string
+          event_key?: string
+          event_time?: string | null
+          event_type?: string
+          fetched_at?: string
+          id?: string
+          impact?: string | null
+          revenue_actual?: number | null
+          revenue_estimated?: number | null
+          source?: string
+          symbol?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
+      market_movers_cache: {
+        Row: {
+          change: number | null
+          feed_note: string | null
+          fetched_at: string
+          id: string
+          kind: string
+          percent_change: number | null
+          price: number | null
+          rank: number
+          source_last_updated: string | null
+          symbol: string
+          trade_count: number | null
+          volume: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          change?: number | null
+          feed_note?: string | null
+          fetched_at?: string
+          id?: string
+          kind: string
+          percent_change?: number | null
+          price?: number | null
+          rank: number
+          source_last_updated?: string | null
+          symbol: string
+          trade_count?: number | null
+          volume?: number | null
+        }
+        Update: {
+          change?: number | null
+          feed_note?: string | null
+          fetched_at?: string
+          id?: string
+          kind?: string
+          percent_change?: number | null
+          price?: number | null
+          rank?: number
+          source_last_updated?: string | null
+          symbol?: string
+          trade_count?: number | null
+          volume?: number | null
+        }
+        Relationships: []
+      }
+      market_news_cache: {
+        Row: {
+          author: string | null
+          created_at_source: string
+          fetched_at: string
+          headline: string
+          id: number
+          source: string | null
+          summary: string | null
+          symbols: string[]
+          updated_at_source: string | null
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author?: string | null
+          created_at_source: string
+          fetched_at?: string
+          headline: string
+          id: number
+          source?: string | null
+          summary?: string | null
+          symbols?: string[]
+          updated_at_source?: string | null
+          url?: string | null
+        }
+        Update: {
+          author?: string | null
+          created_at_source?: string
+          fetched_at?: string
+          headline?: string
+          id?: number
+          source?: string | null
+          summary?: string | null
+          symbols?: string[]
+          updated_at_source?: string | null
+          url?: string | null
         }
         Relationships: []
       }
@@ -1910,6 +2076,74 @@ export type Database = {
         }
         Relationships: []
       }
+      ticker_iv_cache: {
+        Row: {
+          atm_call_delta: number | null
+          atm_call_iv: number | null
+          atm_iv: number | null
+          atm_put_delta: number | null
+          atm_put_iv: number | null
+          atm_strike: number
+          expiration_date: string
+          feed: string
+          fetched_at: string
+          snapshot_time: string | null
+          symbol: string
+          underlying_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          atm_call_delta?: number | null
+          atm_call_iv?: number | null
+          atm_iv?: number | null
+          atm_put_delta?: number | null
+          atm_put_iv?: number | null
+          atm_strike: number
+          expiration_date: string
+          feed: string
+          fetched_at?: string
+          snapshot_time?: string | null
+          symbol: string
+          underlying_price: number
+        }
+        Update: {
+          atm_call_delta?: number | null
+          atm_call_iv?: number | null
+          atm_iv?: number | null
+          atm_put_delta?: number | null
+          atm_put_iv?: number | null
+          atm_strike?: number
+          expiration_date?: string
+          feed?: string
+          fetched_at?: string
+          snapshot_time?: string | null
+          symbol?: string
+          underlying_price?: number
+        }
+        Relationships: []
+      }
+      ticker_iv_daily_history: {
+        Row: {
+          atm_iv: number
+          feed: string
+          symbol: string
+          trade_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          atm_iv: number
+          feed: string
+          symbol: string
+          trade_date: string
+        }
+        Update: {
+          atm_iv?: number
+          feed?: string
+          symbol?: string
+          trade_date?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -1928,6 +2162,196 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_voice_prefs: {
+        Row: {
+          accent: string
+          briefing_enabled: boolean
+          continuous_listen_opt_in: boolean
+          muted: boolean
+          preferred_mode: string
+          updated_at: string
+          user_id: string
+          voice_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          accent?: string
+          briefing_enabled?: boolean
+          continuous_listen_opt_in?: boolean
+          muted?: boolean
+          preferred_mode?: string
+          updated_at?: string
+          user_id: string
+          voice_name?: string
+        }
+        Update: {
+          accent?: string
+          briefing_enabled?: boolean
+          continuous_listen_opt_in?: boolean
+          muted?: boolean
+          preferred_mode?: string
+          updated_at?: string
+          user_id?: string
+          voice_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_voice_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      voice_runtime_config: {
+        Row: {
+          alerts_daily_minutes: number
+          automation_daily_minutes: number
+          feature_enabled: boolean
+          global_daily_spend_cap_usd: number
+          global_kill_switch: boolean
+          hands_free_idle_sleep_seconds: number
+          id: boolean
+          idle_sleep_seconds: number
+          max_concurrent_sessions: number
+          options_feed: string
+          spend_day: string | null
+          spend_today_usd: number
+          stock_feed: string
+          trial_daily_minutes: number
+        }
+        ComputedFields: never
+        Insert: {
+          alerts_daily_minutes?: number
+          automation_daily_minutes?: number
+          feature_enabled?: boolean
+          global_daily_spend_cap_usd?: number
+          global_kill_switch?: boolean
+          hands_free_idle_sleep_seconds?: number
+          id?: boolean
+          idle_sleep_seconds?: number
+          max_concurrent_sessions?: number
+          options_feed?: string
+          spend_day?: string | null
+          spend_today_usd?: number
+          stock_feed?: string
+          trial_daily_minutes?: number
+        }
+        Update: {
+          alerts_daily_minutes?: number
+          automation_daily_minutes?: number
+          feature_enabled?: boolean
+          global_daily_spend_cap_usd?: number
+          global_kill_switch?: boolean
+          hands_free_idle_sleep_seconds?: number
+          id?: boolean
+          idle_sleep_seconds?: number
+          max_concurrent_sessions?: number
+          options_feed?: string
+          spend_day?: string | null
+          spend_today_usd?: number
+          stock_feed?: string
+          trial_daily_minutes?: number
+        }
+        Relationships: []
+      }
+      voice_sessions: {
+        Row: {
+          cost_estimate_usd: number
+          duration_seconds: number
+          end_reason: string | null
+          ended_at: string | null
+          id: string
+          last_heartbeat_at: string
+          mode: string
+          started_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cost_estimate_usd?: number
+          duration_seconds?: number
+          end_reason?: string | null
+          ended_at?: string | null
+          id?: string
+          last_heartbeat_at?: string
+          mode: string
+          started_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          cost_estimate_usd?: number
+          duration_seconds?: number
+          end_reason?: string | null
+          ended_at?: string | null
+          id?: string
+          last_heartbeat_at?: string
+          mode?: string
+          started_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      voice_usage_quotas: {
+        Row: {
+          daily_minute_cap: number
+          day_key: string | null
+          minutes_used_month: number
+          minutes_used_today: number
+          month_key: string | null
+          monthly_minute_cap: number
+          plan_tier: string | null
+          updated_at: string
+          user_id: string
+          voice_disabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          daily_minute_cap?: number
+          day_key?: string | null
+          minutes_used_month?: number
+          minutes_used_today?: number
+          month_key?: string | null
+          monthly_minute_cap?: number
+          plan_tier?: string | null
+          updated_at?: string
+          user_id: string
+          voice_disabled?: boolean
+        }
+        Update: {
+          daily_minute_cap?: number
+          day_key?: string | null
+          minutes_used_month?: number
+          minutes_used_today?: number
+          month_key?: string | null
+          monthly_minute_cap?: number
+          plan_tier?: string | null
+          updated_at?: string
+          user_id?: string
+          voice_disabled?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_usage_quotas_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
     }
     Views: {
@@ -2027,6 +2451,33 @@ export type Database = {
           p_state: Json
           p_token: string
           p_user_id: string
+        }
+        Returns: undefined
+      }
+      voice_session_end: {
+        Args: {
+          _reason: string
+          _session: string
+          _turns: number
+          _user: string
+        }
+        Returns: Json
+      }
+      voice_session_start: {
+        Args: { _mode: string; _user: string }
+        Returns: Json
+      }
+      voice_session_touch: {
+        Args: { _session: string; _user: string }
+        Returns: Json
+      }
+      voice_settle: {
+        Args: {
+          _end: string
+          _id: string
+          _reason: string
+          _status: string
+          _turns: number
         }
         Returns: undefined
       }

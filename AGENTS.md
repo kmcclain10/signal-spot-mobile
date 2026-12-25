@@ -41,3 +41,4 @@
 - Background alerts use owner-scoped FCM devices and a trigger-created service-only leased queue; messaging workers never cache trading pages.
 - EMA scanner: pure math in ema-cross-scan.ts, batched/cached Alpaca downloads in ema-scan.server.ts; read-only, links to Trade via search.
 - Grok engine: caps in risk-guard.ts; models only shrink/skip; Workflows; closes own trades only.
+- Signal Desk: pure rules in voice-desk.ts, GET-only market reads and server-only session/quota routines in voice-desk.server.ts; a Workflow fills shared caches so tools never call vendors per question, and no code path can place orders.
