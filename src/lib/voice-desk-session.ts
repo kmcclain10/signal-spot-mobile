@@ -8,6 +8,22 @@ export const REALTIME_URL = `wss://api.x.ai/v1/realtime?model=${VOICE_MODEL}`;
 /** Browsers cannot set WebSocket headers, so the short-lived token travels as a subprotocol. */
 export const realtimeProtocols = (token: string) => [`xai-client-secret.${token}`];
 export const ADVICE_REDIRECT = "I can't advise on specific trades. I can share the latest data, news, scheduled events, or implied volatility for the tickers you're watching. What would you like to review?";
+/** Owner-supplied compliance wording, shown as written. Counsel reviews it before members get the desk. */
+export const DESK_FOOTER = "Informational market data only — not investment advice. Voice transcripts are processed by an AI provider and may contain errors. Verify prices before trading. Options involve substantial risk of loss.";
+export const FIRST_USE_NOTICE = "The Signal Desk provides general market information for all members. It does not provide personalized investment advice or trade recommendations. Audio is processed by our AI voice provider to generate responses.";
+export const VOICE_PAUSED_TODAY = "Voice is paused for today.";
+const STILL_AVAILABLE = "Cards and text answers are still available.";
+export const REFUSAL_NOTES: Record<string, string> = {
+  busy: "The desk is assisting other members right now. You can type your question and I'll show the answer.",
+  quota: `You've reached today's voice minutes. ${STILL_AVAILABLE}`,
+  spend_cap: `${VOICE_PAUSED_TODAY} ${STILL_AVAILABLE}`,
+  paused: `Voice is paused right now. ${STILL_AVAILABLE}`,
+  token: "Voice could not start. You can type your question instead.",
+};
+/** What the panel says when the server refuses or stops voice. Typing keeps working in every case. */
+export const refusalNote = (code: string | null | undefined, message?: string) => REFUSAL_NOTES[code ?? ""] ?? (message ? `${message} ${STILL_AVAILABLE}` : REFUSAL_NOTES["paused"]);
+/** Minutes left right now, counted down in the browser between server check-ins. */
+export const minutesLeft = (remainingAtCheck: number, checkedAtMs: number, nowMs: number) => Math.max(0, remainingAtCheck - Math.max(0, nowMs - checkedAtMs) / 60000);
 export const IDENTITY_LINE = "I'm the Signal Desk, The Signal Spot's market assistant.";
 
 /** Owner-supplied wording. Do not edit without the owner's approval; counsel reviews it before members get the desk. */

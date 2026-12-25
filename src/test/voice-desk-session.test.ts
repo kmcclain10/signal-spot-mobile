@@ -114,3 +114,23 @@ describe("Signal Desk typed questions without voice", () => {
     expect(routeTextQuestion("hello")).toEqual({ reply: TEXT_HELP });
   });
 });
+
+import { DESK_FOOTER, FIRST_USE_NOTICE, minutesLeft, refusalNote } from "@/lib/voice-desk-session";
+describe("Signal Desk cost guards and compliance copy", () => {
+  it("says voice is paused for today when the daily spend cap is reached, and keeps text available", () => {
+    expect(refusalNote("spend_cap", "ignored")).toBe("Voice is paused for today. Cards and text answers are still available.");
+  });
+  it("uses the owner's wording for a busy desk and used-up minutes", () => {
+    expect(refusalNote("busy")).toBe("The desk is assisting other members right now. You can type your question and I'll show the answer.");
+    expect(refusalNote("quota")).toBe("You've reached today's voice minutes. Cards and text answers are still available.");
+  });
+  it("counts remaining minutes down to zero between server check-ins, never below", () => {
+    expect(minutesLeft(1, 0, 30_000)).toBe(0.5);
+    expect(minutesLeft(1, 0, 60_000)).toBe(0);
+    expect(minutesLeft(0.2, 0, 600_000)).toBe(0);
+  });
+  it("keeps the footer and first-use notice exactly as supplied", () => {
+    expect(DESK_FOOTER).toBe("Informational market data only — not investment advice. Voice transcripts are processed by an AI provider and may contain errors. Verify prices before trading. Options involve substantial risk of loss.");
+    expect(FIRST_USE_NOTICE).toBe("The Signal Desk provides general market information for all members. It does not provide personalized investment advice or trade recommendations. Audio is processed by our AI voice provider to generate responses.");
+  });
+});

@@ -1,0 +1,2 @@
+DROP POLICY "Staff read voice events" ON public.voice_events;
+CREATE POLICY "Staff read voice events" ON public.voice_events FOR SELECT TO authenticated USING ((select public.has_role((select auth.uid()), 'admin')));

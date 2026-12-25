@@ -5,7 +5,7 @@ import { Mic, Play, Send, Settings2, Square, Volume2, VolumeX, X } from "lucide-
 import { supabase } from "@/integrations/supabase/client";
 import { getDeskState, getWelcomeBriefing, previewDeskVoice, saveDeskPrefs, voiceMarketTool, voiceSession } from "@/lib/voice-desk.functions";
 import { VOICE_IDS, etTime, type ToolResult } from "@/lib/voice-desk";
-import { DESK_NAME } from "@/lib/voice-desk-session";
+import { DESK_FOOTER, DESK_NAME, FIRST_USE_NOTICE, VOICE_PAUSED_TODAY } from "@/lib/voice-desk-session";
 import { DeskController, type DeskSnapshot } from "@/lib/voice-desk-controller";
 import { DeskCard } from "@/components/signal-desk/DeskCards";
 import { Button } from "@/components/ui/button";
@@ -105,6 +105,10 @@ function DeskDock({ state }: { state: DeskState }) {
   // Hold to talk, or tap once to keep the microphone open and tap again to send.
   const talkDown = () => { if (snap.talking && latched.current) { latched.current = false; desk.stopTalk(); return; } pressedAt.current = Date.now(); latched.current = false; void desk.startTalk(); };
   const talkUp = () => { if (latched.current || !pressedAt.current) return; if (Date.now() - pressedAt.current < 350) { latched.current = true; return; } pressedAt.current = 0; desk.stopTalk(); };
+  const acknowledge = () => {
+    qc.setQueryData(STATE_KEY, (old: DeskState | undefined) => (old ? { ...old, notice_acknowledged: true } : old));
+    void saveFn({ data: { acknowledge_notice: true } }).catch(() => { void qc.invalidateQueries({ queryKey: STATE_KEY }); });
+  };
   const submit = (e: FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q) return; setText(""); void desk.sendText(q); };
 
   const cap = state.quota.daily_cap, used = snap.remainingMinutes != null ? Math.max(0, cap - snap.remainingMinutes) : state.quota.used_today;
@@ -112,7 +116,7 @@ function DeskDock({ state }: { state: DeskState }) {
 
   return (
     <>
-      <DeskGreeting prefs={prefs} hidden={open} onHandsFree={() => { setOpen(true); void desk.setHandsFree(true); }} onOpen={() => setOpen(true)} />
+      <DeskGreeting prefs={prefs} hidden={open} onHandsFree={() => { setOpen(true); if (state.notice_acknowledged) void desk.setHandsFree(true); }} onOpen={() => setOpen(true)} />
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-label="Open Signal Desk voice assistant"
           className="group fixed bottom-[calc(5rem_+_env(safe-area-inset-bottom))] right-4 z-30 rounded-full outline-hidden focus-visible:ring-3 focus-visible:ring-ring lg:bottom-6 lg:right-6">
@@ -158,6 +162,14 @@ function DeskDock({ state }: { state: DeskState }) {
             </div>
           )}
 
+          {!state.notice_acknowledged ? (
+            <section aria-label="Before you start" className="flex flex-col gap-4 px-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] pt-4">
+              <h3 className="text-sm font-semibold">Before you start</h3>
+              <p className="text-sm leading-relaxed">{FIRST_USE_NOTICE}</p>
+              <Button className="h-11" onClick={acknowledge}>I understand</Button>
+              <p className="text-[11px] leading-snug text-muted-foreground">{DESK_FOOTER}</p>
+            </section>
+          ) : (<>
           <div ref={logRef} role="log" aria-live="polite" aria-label="Conversation" className="flex min-h-40 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-3">
             {!snap.items.length && <p className="my-auto text-center text-sm text-muted-foreground">Ask for the latest news, top gainers and losers, upcoming events, or implied volatility for up to five tickers.</p>}
             {snap.items.map((item) => item.kind === "card" ? <DeskCard key={item.id} result={item.result} />
@@ -167,7 +179,7 @@ function DeskDock({ state }: { state: DeskState }) {
 
           <div className="flex flex-col gap-3 border-t px-4 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] pt-3">
             <div>
-              <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground"><span>Voice today: {usedShown} of {cap} min</span>{state.quota.voice_off && <span>Voice is paused</span>}</div>
+              <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground"><span>Voice today: {usedShown} of {cap} min</span>{state.quota.voice_off ? <span>Voice is paused</span> : state.quota.paused_today ? <span>{VOICE_PAUSED_TODAY}</span> : null}</div>
               <Progress value={cap > 0 ? Math.min(100, (used / cap) * 100) : 0} className="h-1" aria-label="Voice minutes used today" />
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
@@ -183,7 +195,9 @@ function DeskDock({ state }: { state: DeskState }) {
               <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Type a question" aria-label="Type a question for the Signal Desk" className="h-11" />
               <Button type="submit" size="icon" className="size-11" aria-label="Send question" disabled={!text.trim()}><Send /></Button>
             </form>
+            <p className="text-[10px] leading-snug text-muted-foreground">{DESK_FOOTER}</p>
           </div>
+          </>)}
         </div>
       )}
     </>
@@ -220,7 +234,7 @@ function DeskGreeting({ prefs, hidden, onHandsFree, onOpen }: { prefs: Prefs; hi
         <Button size="icon" variant="ghost" className="-mr-2 -mt-2 size-11" aria-label="Dismiss greeting" onClick={dismiss}><X /></Button>
       </div>
       <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-        {tape.filter((t: any) => t.percent_change != null).map((t: any) => <div key={t.symbol} className="contents"><dt className="font-semibold">{t.symbol}</dt><dd><span className={cn("num", tone(t.percent_change))}>{pct(t.percent_change)}</span> <span className="text-xs text-muted-foreground">{t.basis}</span></dd></div>)}
+        {tape.filter((t: any) => t.percent_change != null).map((t: any) => <div key={t.symbol} className="contents"><dt className="font-semibold">{t.symbol}</dt><dd><span className={cn("num", tone(t.percent_change))}>{pct(t.percent_change)}</span> <span className="text-xs text-muted-foreground">{t.basis}{briefing.stock_feed === "iex" ? " · IEX" : ""}</span></dd></div>)}
         {gainer && <div className="contents"><dt className="text-muted-foreground">Top gainer</dt><dd className="truncate">{gainer.symbol} <span className={cn("num", tone(gainer.percent_change))}>{pct(gainer.percent_change)}</span></dd></div>}
         {loser && <div className="contents"><dt className="text-muted-foreground">Top loser</dt><dd className="truncate">{loser.symbol} <span className={cn("num", tone(loser.percent_change))}>{pct(loser.percent_change)}</span></dd></div>}
         <div className="contents"><dt className="text-muted-foreground">Next event</dt><dd className="truncate">{macro ? `${macro.title} · ${macro.event_date}` : "Calendar data not available yet."}</dd></div>

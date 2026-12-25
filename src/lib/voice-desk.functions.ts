@@ -47,7 +47,7 @@ export const getDeskState = createServerFn({ method: "GET" }).middleware([requir
     return desk.deskState(supabaseAdmin, context.supabase, context.userId);
   });
 
-const prefsInput = z.object({ voice_name: z.enum(VOICE_IDS).optional(), briefing_enabled: z.boolean().optional(), muted: z.boolean().optional(), accent: z.enum(["amber", "cyan", "emerald"]).optional() });
+const prefsInput = z.object({ voice_name: z.enum(VOICE_IDS).optional(), briefing_enabled: z.boolean().optional(), muted: z.boolean().optional(), accent: z.enum(["amber", "cyan", "emerald"]).optional(), acknowledge_notice: z.literal(true).optional() });
 export const saveDeskPrefs = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => prefsInput.parse(input))
   .handler(async ({ data, context }) => {
@@ -63,4 +63,13 @@ export const previewDeskVoice = createServerFn({ method: "POST" }).middleware([r
     const [{ supabaseAdmin }, desk] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/server/voice-desk.server")]);
     if (!await desk.deskAccess(context.supabase, context.userId)) return { audio_url: null };
     return desk.voicePreview(supabaseAdmin, data.voice);
+  });
+
+/** Staff only: daily Signal Desk usage, estimated cost, refusals and errors. */
+export const getVoiceTelemetry = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (role.error || role.data !== true) throw new Error("Staff access required");
+    const [{ supabaseAdmin }, desk] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/server/voice-desk.server")]);
+    return desk.voiceTelemetry(supabaseAdmin);
   });

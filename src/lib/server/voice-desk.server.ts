@@ -201,9 +201,9 @@ export async function runVoiceTool(tool: VoiceTool, args: Rec, deps: DeskDeps & 
   }
   const tickers = s.symbols.filter(sym => bySymbol.has(sym)).map(sym => bySymbol.get(sym)!);
   const note = `${feedNote(stockFeed, optionsFeed)} ${IV_NOTE}`;
-  if (!tickers.length) return { ok: true, card_type: 'iv', data: { tickers: [], unavailable }, spoken_summary: `Implied volatility is not available for ${unavailable.join(', ')} right now.`, as_of: null, data_note: note };
+  if (!tickers.length) return { ok: true, card_type: 'iv', data: { tickers: [], unavailable, stock_feed: stockFeed }, spoken_summary: `Implied volatility is not available for ${unavailable.join(', ')} right now.`, as_of: null, data_note: note };
   const asOf = latest(tickers, 'fetched_at');
-  return { ok: true, card_type: 'iv', data: { tickers, unavailable }, as_of: asOf, data_note: note,
+  return { ok: true, card_type: 'iv', data: { tickers, unavailable, stock_feed: stockFeed }, as_of: asOf, data_note: note,
     spoken_summary: `At-the-money, nearest-expiration implied volatility snapshot as of ${etTime(asOf)}${optionsFeed === 'indicative' ? ', indicative and delayed' : ''}: ${tickers.map(t => `${t.symbol} ${(Number(t.atm_iv) * 100).toFixed(1)}%`).join(', ')}.${unavailable.length ? ` Not available: ${unavailable.join(', ')}.` : ''} This is not a 52-week IV rank.` };
 }
 
@@ -212,10 +212,16 @@ const SESSION_MESSAGES: Record<string, string> = {
   disabled: 'The Signal Desk is not available on this account yet.', paused: 'Voice is paused right now.', spend_cap: 'Voice is paused for today.',
   busy: 'The desk is assisting other members right now.', plan: 'The Signal Desk needs an active plan.', quota: "You've reached today's voice minutes.", token: 'Voice could not start. Please try again.',
 };
+const REFUSAL_KINDS = ['quota', 'busy', 'spend_cap', 'paused', 'plan', 'disabled'];
 /** Checks every cap, then mints a 5-minute browser token. The provider key itself never leaves the server. */
 export async function startVoiceSession(admin: any, userId: string, mode: string, fetcher: typeof fetch = fetch) {
   const started: Rec = must(await admin.rpc('voice_session_start', { _user: userId, _mode: mode }), 'start the voice session');
-  if (!started?.ok) return { ok: false as const, code: String(started?.code ?? 'disabled'), message: SESSION_MESSAGES[started?.code] ?? SESSION_MESSAGES.disabled };
+  if (!started?.ok) {
+    const code = String(started?.code ?? 'disabled');
+    // Refusals are counted for the staff usage view. A failed write never changes the answer the member gets.
+    try { if (REFUSAL_KINDS.includes(code)) await admin.from('voice_events').insert({ user_id: userId, kind: code }); } catch { /* telemetry only */ }
+    return { ok: false as const, code, message: SESSION_MESSAGES[code] ?? SESSION_MESSAGES.disabled };
+  }
   const fail = async () => { await admin.rpc('voice_session_end', { _user: userId, _session: started.session_id, _reason: 'token_failed', _turns: 0 }); return { ok: false as const, code: 'token', message: SESSION_MESSAGES.token }; };
   const key = process.env['XAI_API_KEY'];
   if (!key) return fail();
@@ -284,7 +290,7 @@ export async function welcomeBriefing(deps: DeskDeps & { userDb: any; userId: st
   const wantAudio = deps.audio && prefs.data?.briefing_enabled !== false && prefs.data?.muted !== true;
   const audio_url = wantAudio ? await briefingAudio(admin, script.briefing_text, voiceOrDefault(prefs.data?.voice_name), deps.fetcher ?? fetch) : null;
   return { ...script, cards: { tape, movers: { gainers: moverRows.filter(r => r.kind === 'gainers'), losers: moverRows.filter(r => r.kind === 'losers') }, events: { macro: macro.data ?? [], earnings: earnings.data ?? [] } },
-    audio_url, as_of: now.toISOString(), data_note: `${feedNote(stockFeed)} Movers: consolidated screener. Informational market data only — not investment advice.` };
+    audio_url, stock_feed: String(stockFeed), as_of: now.toISOString(), data_note: `${feedNote(stockFeed)} Movers: consolidated screener. Informational market data only — not investment advice.` };
 }
 
 // ---------- Desk screen: availability, preferences, voice preview ----------
@@ -295,7 +301,7 @@ export async function deskState(admin: any, userDb: any, userId: string, now = n
   const staff = !role.error && role.data === true;
   if (!staff && !(cfg.feature_enabled === true && cfg.global_kill_switch !== true)) return { available: false as const };
   const [prefs, quota] = await Promise.all([
-    userDb.from('user_voice_prefs').select('voice_name,briefing_enabled,muted,accent,preferred_mode').eq('user_id', userId).maybeSingle(),
+    userDb.from('user_voice_prefs').select('voice_name,briefing_enabled,muted,accent,preferred_mode,notice_acknowledged_at').eq('user_id', userId).maybeSingle(),
     userDb.from('voice_usage_quotas').select('daily_minute_cap,minutes_used_today,day_key,voice_disabled').eq('user_id', userId).maybeSingle(),
   ]);
   let cap = quota.data ? Number(quota.data.daily_minute_cap) : null;
@@ -305,16 +311,28 @@ export async function deskState(admin: any, userDb: any, userId: string, now = n
     const trialing = (trial.data ?? []).some((s: Rec) => !s.current_period_end || new Date(s.current_period_end) > now) && !(grant.data ?? []).length;
     cap = tier.data == null ? 0 : trialing ? Number(cfg.trial_daily_minutes ?? 5) : tier.data === 'bots' ? Number(cfg.automation_daily_minutes ?? 20) : Number(cfg.alerts_daily_minutes ?? 10);
   }
-  const p: Rec = prefs.data ?? {};
-  return { available: true as const, staff_preview: staff && cfg.feature_enabled !== true,
+  const p: Rec = prefs.data ?? {}, today = nyseSession(now).date;
+  return { available: true as const, staff_preview: staff && cfg.feature_enabled !== true, notice_acknowledged: !!p.notice_acknowledged_at,
     prefs: { voice_name: voiceOrDefault(p.voice_name), briefing_enabled: p.briefing_enabled !== false, muted: p.muted === true, accent: ['amber', 'cyan', 'emerald'].includes(p.accent) ? String(p.accent) : 'amber' },
-    quota: { daily_cap: cap, used_today: quota.data && quota.data.day_key === nyseSession(now).date ? Number(quota.data.minutes_used_today) : 0, voice_off: quota.data?.voice_disabled === true || cfg.global_kill_switch === true },
+    quota: { daily_cap: cap, used_today: quota.data && quota.data.day_key === today ? Number(quota.data.minutes_used_today) : 0, voice_off: quota.data?.voice_disabled === true || cfg.global_kill_switch === true,
+      paused_today: cfg.spend_day === today && Number(cfg.spend_today_usd) >= Number(cfg.global_daily_spend_cap_usd) },
     idle_seconds: clampInt(cfg.idle_sleep_seconds, 75, 20, 600), hands_free_idle_seconds: clampInt(cfg.hands_free_idle_sleep_seconds, 60, 20, 600) };
 }
 /** Members change only their own voice preferences; the database enforces the same rule. */
-export async function saveVoicePrefs(userDb: any, userId: string, patch: Rec) {
+export async function saveVoicePrefs(userDb: any, userId: string, input: Rec) {
+  const { acknowledge_notice, ...patch } = input;
+  if (acknowledge_notice === true) patch.notice_acknowledged_at = new Date().toISOString();
   must(await userDb.from('user_voice_prefs').upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }), 'save voice preferences');
   return { ok: true as const };
+}
+/** Staff usage view: daily totals plus the current switches and caps. No audio or transcripts exist to show. */
+export async function voiceTelemetry(admin: any, days = 14, now = new Date()) {
+  const [rows, cfg, active] = await Promise.all([admin.rpc('voice_telemetry', { _days: days }), config(admin), admin.from('voice_sessions').select('id', { count: 'exact', head: true }).eq('status', 'active')]);
+  const today = nyseSession(now).date;
+  return { days: (must(rows, 'read voice usage') ?? []) as Rec[],
+    config: { feature_enabled: cfg.feature_enabled === true, kill_switch: cfg.global_kill_switch === true, spend_today_usd: cfg.spend_day === today ? Number(cfg.spend_today_usd ?? 0) : 0, spend_cap_usd: Number(cfg.global_daily_spend_cap_usd ?? 0),
+      max_concurrent_sessions: Number(cfg.max_concurrent_sessions ?? 0), active_sessions: active.count ?? 0,
+      trial_daily_minutes: Number(cfg.trial_daily_minutes ?? 0), alerts_daily_minutes: Number(cfg.alerts_daily_minutes ?? 0), automation_daily_minutes: Number(cfg.automation_daily_minutes ?? 0) } };
 }
 /** A short sample of one voice, generated once per voice and replayed from the private cache. */
 export async function voicePreview(admin: any, voice: string, fetcher: typeof fetch = fetch) {

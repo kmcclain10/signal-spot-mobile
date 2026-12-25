@@ -9,6 +9,7 @@ const money = (v: unknown) => { const n = Number(v); return v == null || !Number
 const signed = (v: unknown, suffix = "") => { const n = Number(v); return v == null || !Number.isFinite(n) ? "—" : `${n > 0 ? "+" : ""}${n.toFixed(2)}${suffix}`; };
 const compact = (v: unknown) => { const n = Number(v); return v == null || !Number.isFinite(n) ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n); };
 const tone = (v: unknown) => (Number(v) > 0 ? "text-gain" : Number(v) < 0 ? "text-loss" : "text-muted-foreground");
+const stockFeedLabel = (feed: unknown) => (feed === "iex" ? "IEX" : feed === "delayed_sip" ? "Delayed 15 min" : feed === "sip" ? "Consolidated" : "");
 const feedLabel = (feed: unknown) => (feed === "indicative" ? "Indicative feed — delayed" : feed === "opra" ? "OPRA feed" : String(feed ?? ""));
 
 function Frame({ title, result, children }: { title: string; result: { as_of: string | null; data_note: string }; children: ReactNode }) {
@@ -91,7 +92,7 @@ function Events({ result }: { result: CardResult }) {
 }
 
 function Iv({ result }: { result: CardResult }) {
-  const tickers: Row[] = (result.data.tickers ?? []).slice(0, 5), unavailable: string[] = result.data.unavailable ?? [];
+  const tickers: Row[] = (result.data.tickers ?? []).slice(0, 5), unavailable: string[] = result.data.unavailable ?? [], stock = stockFeedLabel(result.data.stock_feed);
   return (
     <Frame title="ATM implied volatility snapshot" result={result}>
       {tickers.length > 0 && (
@@ -100,7 +101,7 @@ function Iv({ result }: { result: CardResult }) {
             <div key={t.symbol} className="rounded-md border bg-background p-2.5">
               <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{t.symbol}</span><span className="num text-lg font-semibold">{(Number(t.atm_iv) * 100).toFixed(1)}%</span></div>
               <dl className="mt-1 grid grid-cols-2 gap-x-2 text-[11px] text-muted-foreground">
-                <dt>Underlying</dt><dd className="num text-right text-foreground">{money(t.underlying_price)}</dd>
+                <dt>Underlying{stock && <span className="ml-1 rounded border px-1 text-[9px] uppercase tracking-wide">{stock}</span>}</dt><dd className="num text-right text-foreground">{money(t.underlying_price)}</dd>
                 <dt>Expiration</dt><dd className="num text-right text-foreground">{t.expiration_date}</dd>
                 <dt>ATM strike</dt><dd className="num text-right text-foreground">{money(t.atm_strike)}</dd>
               </dl>

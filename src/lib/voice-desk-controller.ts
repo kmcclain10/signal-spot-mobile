@@ -1,7 +1,7 @@
 // Signal Desk session controller: one realtime voice session at a time, opened only when the member starts talking
 // or typing, closed on idle, hidden tab, sign-out, page close or when minutes run out. Browser-only; no React.
 import type { ToolResult, VoiceTool } from "@/lib/voice-desk";
-import { REALTIME_URL, TEXT_HELP, buildSessionUpdate, createToolCallHandler, pushToTalkRelease, realtimeProtocols, routeTextQuestion, textTurn, type DeskMode } from "@/lib/voice-desk-session";
+import { REALTIME_URL, REFUSAL_NOTES, TEXT_HELP, minutesLeft, refusalNote, buildSessionUpdate, createToolCallHandler, pushToTalkRelease, realtimeProtocols, routeTextQuestion, textTurn, type DeskMode } from "@/lib/voice-desk-session";
 import { createMic, createPlayer, type DeskMic, type DeskPlayer } from "@/lib/voice-desk-audio";
 
 export type DeskStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking" | "sleeping";
@@ -18,8 +18,7 @@ export type DeskDeps = {
   onUsage?: () => void;
 };
 export const DESK_MESSAGES = {
-  busy: "The desk is assisting other members right now. You can type your question and I'll show the answer.",
-  quota: "You've reached today's voice minutes. Cards and text answers are still available.",
+  busy: REFUSAL_NOTES["busy"], quota: REFUSAL_NOTES["quota"],
   mic: "Microphone access is off, so the desk is in text mode. Type your question below.",
   slept: "Session ended to save minutes.",
   failed: "Voice could not start. You can type your question instead.",
@@ -61,7 +60,13 @@ export class DeskController {
   note(text: string) { const last = this.snap.items.at(-1); if (!(last?.kind === "note" && last.text === text)) this.push({ kind: "note", text }); }
   private touch() { this.lastActivity = Date.now(); }
   private send(event: Record<string, unknown>) { if (this.ws?.readyState === WebSocket.OPEN) { if (this.debug && event["type"] !== "input_audio_buffer.append") console.debug("[signal-desk] sent", event["type"]); this.ws.send(JSON.stringify(event)); } }
-  setMuted(muted: boolean) { this.muted = muted; this.player?.setMuted(muted); }
+  setMuted(muted: boolean) { this.muted = muted; this.player?.setMuted(muted); if (muted) this.stopSpeech(); }
+  /** With voice unavailable, a short answer can still be read aloud by the browser's own speech, unless the desk is muted. */
+  private speak(text: string) {
+    if (this.muted || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    try { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.slice(0, 600)); u.lang = "en-US"; u.rate = 0.95; window.speechSynthesis.speak(u); } catch { /* the text answer is already on screen */ }
+  }
+  stopSpeech() { try { if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel(); } catch { /* nothing to stop */ } }
   /** Any tap or keystroke in the panel counts as activity for the idle timer. */
   activity = () => this.touch();
 
@@ -95,11 +100,11 @@ export class DeskController {
       try { started = await this.deps.start(mode); } catch { started = { ok: false, code: "token", message: DESK_MESSAGES.failed }; }
       if (!started.ok) {
         this.voiceBlocked = true;
-        this.note(started.code === "busy" ? DESK_MESSAGES.busy : started.code === "quota" ? DESK_MESSAGES.quota : started.code === "token" ? DESK_MESSAGES.failed : `${started.message} Cards and text answers are still available.`);
+        this.note(refusalNote(started.code, started.message));
         this.teardown("idle"); return false;
       }
       this.sessionId = started.session_id; this.textTurns = 0; this.voiceBlocked = false;
-      this.set({ remainingMinutes: started.remaining_minutes_today });
+      this.setRemaining(started.remaining_minutes_today);
       const opened = await new Promise<boolean>((resolve) => {
         let done = false; const finish = (ok: boolean) => { if (!done) { done = true; clearTimeout(timer); resolve(ok); } };
         const timer = setTimeout(() => finish(false), 12000);
@@ -125,12 +130,16 @@ export class DeskController {
     try {
       const r = await this.deps.heartbeat(id);
       if (this.sessionId !== id) return;
-      if (r.ok) this.set({ remainingMinutes: r.remaining_minutes_today });
-      else { this.voiceBlocked = true; await this.end(r.code ?? "ended", "idle", r.code === "quota" ? DESK_MESSAGES.quota : "Voice is paused right now. Cards and text answers are still available."); }
+      if (r.ok) this.setRemaining(r.remaining_minutes_today);
+      else { this.voiceBlocked = true; await this.end(r.code ?? "ended", "idle", refusalNote(r.code)); }
     } catch { /* one missed check-in is fine; the server ends sessions that stay silent */ }
   }
+  private remainingAt = { minutes: 0, ms: 0 };
+  private setRemaining(minutes: number) { this.remainingAt = { minutes, ms: Date.now() }; this.set({ remainingMinutes: minutes }); }
   private checkIdle() {
     if (!this.ws) return;
+    // The server enforces the caps at every check-in; between check-ins the browser ends the session the moment minutes run out.
+    if (minutesLeft(this.remainingAt.minutes, this.remainingAt.ms, Date.now()) <= 0) { this.voiceBlocked = true; this.set({ remainingMinutes: 0 }); void this.end("quota", "idle", DESK_MESSAGES.quota); return; }
     if (this.replyDue && Date.now() > this.replyDue) { this.replyDue = 0; this.responseActive = false; this.note("The desk did not answer. Please ask again."); this.settle(); }
     if (this.player?.isPlaying() || this.snap.talking) return;
     const limit = (this.snap.handsFree ? this.handsFreeIdleSeconds : this.idleSeconds) * 1000;
@@ -180,6 +189,7 @@ export class DeskController {
   /** Closes the socket, stops the microphone and records the minutes. Safe to call when nothing is open. */
   async end(reason: string, status: DeskStatus = "idle", note?: string) {
     const id = this.sessionId, turns = this.textTurns; this.sessionId = null;
+    this.stopSpeech();
     this.teardown(status);
     if (note) this.note(note);
     if (id) { try { await this.deps.end(id, reason, turns); } catch { /* the server expires it within 90 seconds */ } this.deps.onUsage?.(); }
@@ -250,7 +260,7 @@ export class DeskController {
     this.set({ status: "thinking" });
     try {
       const result = await this.deps.runTool(route.tool, route.args);
-      if (result.ok) { this.push({ kind: "card", result }); this.push({ kind: "assistant", text: result.spoken_summary }); }
+      if (result.ok) { this.push({ kind: "card", result }); this.push({ kind: "assistant", text: result.spoken_summary }); this.speak(result.spoken_summary); }
       else this.push({ kind: "assistant", text: result.error });
     } catch { this.push({ kind: "assistant", text: `Market data is unavailable right now. ${TEXT_HELP}` }); }
     if (!this.ws) this.set({ status: "idle" });

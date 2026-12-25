@@ -2169,6 +2169,7 @@ export type Database = {
           briefing_enabled: boolean
           continuous_listen_opt_in: boolean
           muted: boolean
+          notice_acknowledged_at: string | null
           preferred_mode: string
           updated_at: string
           user_id: string
@@ -2180,6 +2181,7 @@ export type Database = {
           briefing_enabled?: boolean
           continuous_listen_opt_in?: boolean
           muted?: boolean
+          notice_acknowledged_at?: string | null
           preferred_mode?: string
           updated_at?: string
           user_id: string
@@ -2190,6 +2192,7 @@ export type Database = {
           briefing_enabled?: boolean
           continuous_listen_opt_in?: boolean
           muted?: boolean
+          notice_acknowledged_at?: string | null
           preferred_mode?: string
           updated_at?: string
           user_id?: string
@@ -2200,6 +2203,36 @@ export type Database = {
             foreignKeyName: "user_voice_prefs_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      voice_events: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          kind: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          kind?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["user_id"]
           },
@@ -2481,6 +2514,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      voice_telemetry: { Args: { _days: number }; Returns: Json }
     }
     Enums: {
       app_role: "admin"
