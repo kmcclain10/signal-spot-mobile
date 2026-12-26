@@ -96,7 +96,7 @@ export function EmaCrossScan() {
           <td className="px-3 py-2"><div className="font-semibold">{r.symbol}</div><div className="max-w-[140px] truncate text-xs text-muted-foreground">{r.name}</div></td>
           <td className="px-3 py-2 tabular-nums">{r.price.toFixed(2)}</td><td className="px-3 py-2 tabular-nums">{r.fast.toFixed(2)}</td><td className="px-3 py-2 tabular-nums">{r.slow.toFixed(2)}</td>
           <td className="px-3 py-2 tabular-nums">{r.gapPct.toFixed(2)}%</td>
-          <td className={cn("px-3 py-2 font-medium", isBullish(r.status) ? "text-primary" : "text-destructive")}>{STATUS_LABEL[r.status]}</td>
+          <td className={cn("px-3 py-2 font-medium", isBullish(r.status) ? "text-gain" : "text-loss")}>{STATUS_LABEL[r.status]}</td>
           <td className="px-3 py-2 tabular-nums">{r.barsSinceCross ?? "—"}</td><td className="px-3 py-2 text-xs text-muted-foreground">{r.lastBar}</td>
           <td className="px-3 py-2" onClick={e => e.stopPropagation()}><Button asChild size="sm" variant="secondary"><Link to="/trade" search={{ symbol: r.symbol, option: isBullish(r.status) ? "CALL" : "PUT" }}>Trade</Link></Button></td>
         </tr>)}</tbody></table></div>

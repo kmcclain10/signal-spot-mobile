@@ -58,7 +58,7 @@ function StrategiesIndex() {
         <p className="mt-3 max-w-2xl text-muted-foreground">Every The Signal Spot alert comes from one of these rule-based strategies. Each page explains the chart, the entry trigger and the exit rules.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {PLAYBOOK.map((s) => (
-            <Link key={s.id} to="/strategies/$slug" params={{ slug: strategySlug(s.id) }} className="rounded-lg border border-border bg-card p-5 hover:border-primary">
+            <Link key={s.id} to="/strategies/$slug" params={{ slug: strategySlug(s.id) }} className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs uppercase tracking-wide text-primary">{s.category} · {tfLabel(s.timeframe)} chart</div>
               <h2 className="mt-1 text-lg font-semibold">{s.name}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{publicStrategy(s.id)?.summary ?? s.summary}</p>

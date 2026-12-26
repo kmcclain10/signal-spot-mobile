@@ -95,7 +95,7 @@ function PlansPage() {
               const p = PLANS[t];
               const current = tier === t;
               return (
-                <Panel key={t} className={cn("flex flex-col rounded-xl border p-5", t === "bots" && "border-primary")}>
+                <Panel key={t} className={cn("flex flex-col rounded-xl border p-5", t === "bots" && "border-hairline-warm")}>
                   <h2 className="text-lg font-semibold">{p.name}</h2>
                   <p className="mt-2"><span className="num text-3xl font-semibold">${cycle === "monthly" ? p.monthly : p.yearly}</span>
                     <span className="text-sm text-muted-foreground">/{cycle === "monthly" ? "mo" : "yr"}</span></p>

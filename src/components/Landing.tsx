@@ -19,13 +19,14 @@ const features = [
 export function Landing() {
   const { data: signals } = useSuspenseQuery(publicSignalsQuery);
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="relative isolate min-h-screen overflow-hidden bg-background text-foreground">
+      <div className="hero-glow" aria-hidden="true" />
       <PublicHeader />
 
       <section className="mx-auto max-w-4xl px-5 pb-16 pt-12 text-center">
-        <p className="mb-4 text-sm font-semibold text-primary">RULE-BASED OPTIONS &amp; EQUITY ALERTS</p>
+        <p className="mb-4 text-sm font-semibold tracking-wide text-primary">RULE-BASED OPTIONS &amp; EQUITY ALERTS</p>
         <h1 className="text-4xl font-black leading-tight sm:text-5xl md:text-6xl">The Signal Spot</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-2xl font-semibold leading-snug md:text-3xl">See the setup <span className="text-primary">when the rules trigger.</span></p>
+        <p className="mx-auto mt-4 max-w-2xl text-2xl font-semibold leading-snug text-heading md:text-3xl">See the setup <span className="text-brass">when the rules trigger.</span></p>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">Read the alert and decide for yourself. An optional bot add-on can follow the same published rules in an account you connect, if you turn it on.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Button asChild size="lg"><Link to="/auth">Start 7-day free trial</Link></Button>
@@ -38,7 +39,7 @@ export function Landing() {
 
       <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-20 sm:grid-cols-2 lg:grid-cols-4">
         {features.map((f) => (
-          <div key={f.t} className="border-t border-border py-5">
+          <div key={f.t} className="rounded-xl border border-border bg-card p-5">
             <f.icon className="mb-3 h-6 w-6 text-primary" />
             <h3 className="font-semibold">{f.t}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{f.d}</p>
@@ -48,9 +49,9 @@ export function Landing() {
 
       <section className={`mx-auto grid max-w-5xl gap-8 border-y border-border px-5 py-10 ${signals ? '' : 'md:grid-cols-2'}`}>
         <div><h2 className="text-2xl font-semibold">How you get alerts</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">Alerts appear in your member feed. Optional browser notifications work while the app is open and permission is granted. Discord, Telegram and background push delivery are not currently offered.</p><p className="mt-3 text-sm leading-6 text-muted-foreground">{SCAN_UNIVERSE_DESCRIPTION}</p></div>
-        {!signals && <article className="rounded-lg border border-border bg-card p-5" aria-label="Sample alert format">
+        {!signals && <article className="rounded-xl border border-border bg-card p-5" aria-label="Sample alert format">
           <p className="text-xs font-semibold text-potential">SAMPLE FORMAT ONLY · NOT A RECOMMENDATION</p>
-          <div className="mt-4 flex items-baseline justify-between gap-4"><h3 className="text-2xl font-bold">SPY</h3><span className="font-semibold text-primary">CALL direction</span></div>
+          <div className="mt-4 flex items-baseline justify-between gap-4"><h3 className="text-2xl font-bold">SPY</h3><span className="font-semibold text-gain">CALL direction</span></div>
           <dl className="mt-4 space-y-2 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Underlying price</dt><dd className="num">$600.00 (illustrative)</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Strategy</dt><dd>Opening Bell · 5 min</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Trigger time</dt><dd>9:50 AM ET (illustrative)</dd></div></dl>
           <p className="mt-4 text-sm">Reason: closed above the 15-minute opening range high.</p><p className="mt-3 text-xs leading-5 text-muted-foreground">Illustrative values show the format only. This is not a current alert, a historical winning trade or a verified option contract.</p>
         </article>}
@@ -64,7 +65,7 @@ export function Landing() {
             const p = PLANS[k];
             const hot = k === "bots";
             return (
-              <div key={k} className={`rounded-lg border p-6 ${hot ? "border-primary bg-card" : "border-border bg-card"}`}>
+              <div key={k} className={`rounded-2xl border p-6 ${hot ? "border-hairline-warm bg-card" : "border-border bg-card"}`}>
                 {hot && <p className="mb-2 text-xs font-semibold text-primary">OPTIONAL AUTOMATION</p>}
                 <h3 className="text-xl font-bold">{p.name}</h3>
                 <p className="mt-2"><span className="text-4xl font-black">${p.monthly}</span><span className="text-muted-foreground">/mo</span></p>

@@ -72,13 +72,13 @@ function StrategyPage() {
           <p className="mt-2 text-muted-foreground">{SCAN_UNIVERSE_DESCRIPTION}</p>
           {id === 'iwm' && <p className="mt-3 text-muted-foreground">The automated IWM bot trades IWM options only. The read-only 9/20 momentum scanner also evaluates the other selected symbols; those alerts do not mean the IWM bot trades them.</p>}
           <p className="mt-3 text-muted-foreground">When the {s.name.replace(/^The /, '')} setup triggers on the {tfLabel(s.timeframe)} chart, the member feed shows the ticker, direction, underlying price, trigger time and reason. Alerts may be delayed or missed; an alert does not choose or verify an option contract.</p>
-          <Link to="/auth" className="mt-5 inline-block rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground hover:opacity-90">Start 7-day free trial</Link>
+          <Link to="/auth" className="btn-brass mt-5 inline-block px-6 py-3">Start 7-day free trial</Link>
         </section>
         <section className="mt-12">
           <h2 className="text-lg font-semibold">More strategies</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {others.map((o) => (
-              <Link key={o.id} to="/strategies/$slug" params={{ slug: strategySlug(o.id) }} className="rounded-md border border-border p-4 text-sm hover:border-primary">
+              <Link key={o.id} to="/strategies/$slug" params={{ slug: strategySlug(o.id) }} className="rounded-xl border border-border bg-card p-4 text-sm">
                 <div className="font-medium">{o.name}</div><div className="text-muted-foreground">{tfLabel(o.timeframe)} chart</div>
               </Link>
             ))}

@@ -12,7 +12,7 @@ const when = (date: string, today: string) => { const label = sessionLabel(date,
 export function AlertCounter({ signals }: { signals: PublicSignals }) {
   return (
     <p className="mx-auto mt-8 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-border bg-card px-4 py-2 text-sm" data-testid="alert-counter">
-      <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+      <span className="size-2 shrink-0 rounded-full bg-gain" aria-hidden="true" />
       <span><strong className="num text-base text-primary">{signals.alertCount}</strong> rule-triggered alerts {when(signals.sessionDate, signals.today)}</span>
       <span className="text-muted-foreground">across SPY, QQQ, IWM and the top-ten list</span>
     </p>
@@ -25,7 +25,7 @@ export function FreeSignal({ signals }: { signals: PublicSignals }) {
   return (
     <section className="mx-auto max-w-5xl px-5 pb-16" aria-labelledby="free-signal-heading">
       <div className="grid gap-6 md:grid-cols-2">
-        <article className="rounded-lg border border-primary bg-card p-5">
+        <article className="rounded-xl border border-hairline-warm bg-card p-5">
           <p className="text-xs font-semibold text-primary">FREE SIGNAL · FIRST OF THE DAY</p>
           <h2 id="free-signal-heading" className="mt-1 text-sm text-muted-foreground">{f ? name : 'Waiting for the first signal'}{f ? ` · ${sessionLabel(f.sessionDate, signals.today) === 'today' ? 'Today' : sessionLabel(f.sessionDate, signals.today)}` : ''}</h2>
           {f ? <>

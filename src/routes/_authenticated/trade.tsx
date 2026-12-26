@@ -143,8 +143,8 @@ function StockTicket({ symbol, initial, onDone }: { symbol: string; initial: "bu
       {(["bid", "last", "ask"] as const).map(k => <div key={k} className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">{k}</div>{quote.data?.[k] ? quote.data[k].toFixed(2) : "—"}</div>)}
     </div>
     <div className="grid grid-cols-2 gap-2">
-      <Button type="button" variant={side === "buy" ? "default" : "outline"} className={cn(side === "buy" && "bg-gain text-primary-foreground hover:bg-gain/90")} onClick={() => setSide("buy")}><ArrowUpRight />Buy</Button>
-      <Button type="button" variant={side === "sell" ? "default" : "outline"} className={cn(side === "sell" && "bg-loss text-destructive-foreground hover:bg-loss/90")} onClick={() => setSide("sell")}><ArrowDownRight />Sell</Button>
+      <Button type="button" variant={side === "buy" ? "gain" : "outline"} onClick={() => setSide("buy")}><ArrowUpRight />Buy</Button>
+      <Button type="button" variant={side === "sell" ? "loss" : "outline"} onClick={() => setSide("sell")}><ArrowDownRight />Sell</Button>
     </div>
     <div className="space-y-2"><Label>{side === "buy" ? "Buy in" : "Sell in"}</Label>
       <div className="flex gap-1">{(["shares", "dollars"] as const).map(m => <Button key={m} type="button" size="sm" variant={mode === m ? "secondary" : "ghost"} className="capitalize" onClick={() => setMode(m)}>{m}</Button>)}</div>
@@ -195,8 +195,8 @@ function OptionChain({ symbol, initial, open, level, botContract, onDone }: { sy
   return <div className="space-y-4 pt-4">
     <div className="flex items-baseline justify-between"><h2 className="font-medium">{symbol || "Select a symbol"} options</h2>{d?.spot ? <span className="num text-sm text-muted-foreground">{symbol} {d.spot.toFixed(2)}</span> : null}</div>
     <div className="grid grid-cols-2 gap-2">
-      <Button variant={side === "CALL" ? "default" : "outline"} className={cn(side === "CALL" && "bg-gain text-primary-foreground hover:bg-gain/90")} onClick={() => setSide("CALL")}><ArrowUpRight />Calls</Button>
-      <Button variant={side === "PUT" ? "default" : "outline"} className={cn(side === "PUT" && "bg-loss text-destructive-foreground hover:bg-loss/90")} onClick={() => setSide("PUT")}><ArrowDownRight />Puts</Button>
+      <Button variant={side === "CALL" ? "gain" : "outline"} onClick={() => setSide("CALL")}><ArrowUpRight />Calls</Button>
+      <Button variant={side === "PUT" ? "loss" : "outline"} onClick={() => setSide("PUT")}><ArrowDownRight />Puts</Button>
     </div>
     <div className="grid grid-cols-3 gap-2">
       <Button size="sm" variant={mode === "single" ? "secondary" : "ghost"} onClick={() => setMode("single")}>Single</Button>
