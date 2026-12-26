@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PLAYBOOK, strategyLabel } from './strategy-platform';
 import { CORE_SCAN_SYMBOLS } from './alert-preferences';
+import { nyseSession } from './risk-guard';
 
 /** Public homepage summary of real scanner alerts. Pure: no network or database access. */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -23,7 +24,7 @@ const snapshotSchema = z.object({
 
 export type PublicSignals = {
   today: string; sessionDate: string; alertCount: number; otherCount: number;
-  strategyId: string; strategyName: string; symbol: string; teaserSymbols: string[];
+  strategyId: string; strategyName: string; symbol: string; teaserSymbols: string[]; marketOpen: boolean;
   featured: null | { direction: 'CALL' | 'PUT'; price: number; reason: string; triggeredAt: string; sessionDate: string; timeframeMin: number };
 };
 
@@ -35,6 +36,18 @@ export const etDate = (now: Date) => etDay.format(now);
 export const etTime = (iso: string) => `${etClock.format(new Date(iso))} ET`;
 /** "today" for the current Eastern date, otherwise a dated label such as "Fri, Dec 18". */
 export const sessionLabel = (date: string, today: string) => date === today ? 'today' : dayName.format(new Date(`${date}T12:00:00Z`));
+
+/** The 9/20 cross is scanned on every public ticker; only IWM alerts carry the IWM-named strategy. */
+export const publicStrategyName = (strategyId: string, symbol: string) =>
+  strategyId === 'iwm' && symbol !== 'IWM' ? '9/20 EMA Momentum' : strategyLabel(strategyId);
+
+/** live: alerts recorded this session. waiting: regular hours, none yet. closed: weekend, holiday or outside regular hours with none today. */
+export const sessionState = (s: Pick<PublicSignals, 'alertCount' | 'marketOpen'>) => s.alertCount > 0 ? 'live' as const : s.marketOpen ? 'waiting' as const : 'closed' as const;
+/** Session date and Eastern time of a recorded alert, such as "Fri, Dec 18 · 10:00 AM ET". */
+export const recordedAt = (f: { sessionDate: string; triggeredAt: string }, today: string) => {
+  const label = sessionLabel(f.sessionDate, today);
+  return `${label === 'today' ? 'Today' : label} · ${etTime(f.triggeredAt)}`;
+};
 
 /** Nothing is estimated: an invalid or empty snapshot yields null and the page shows no live figures. */
 export function mapPublicSignals(raw: unknown, now: Date): PublicSignals | null {
@@ -49,11 +62,13 @@ export function mapPublicSignals(raw: unknown, now: Date): PublicSignals | null 
     // Intraday alerts trigger when their candle closes; daily ones when the scan recorded them.
     triggeredAt: f.timeframe_min >= 1440 ? f.created_at : new Date(barEnd).toISOString(),
   } : null;
+  const nyse = nyseSession(now);
   const shown = featured && featured.sessionDate === s.session_date ? 1 : 0;
   return {
     today: etDate(now), sessionDate: s.session_date, alertCount: s.alert_count,
     otherCount: Math.max(0, s.alert_count - shown),
-    strategyId: s.strategy_id, strategyName: strategyLabel(s.strategy_id), symbol: s.symbol,
+    strategyId: s.strategy_id, strategyName: publicStrategyName(s.strategy_id, s.symbol), symbol: s.symbol,
+    marketOpen: nyse.isTradingDay && nyse.minutes >= nyse.openMin && nyse.minutes < nyse.closeMin,
     teaserSymbols: s.teaser_symbols, featured,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { etTime, featuredSignalChoice, mapPublicSignals, sessionLabel } from '@/lib/public-signals';
+import { etTime, featuredSignalChoice, mapPublicSignals, publicStrategyName, recordedAt, sessionLabel, sessionState } from '@/lib/public-signals';
 
 const now = new Date('2026-12-21T17:00:00Z');
 const raw = {
@@ -67,5 +67,29 @@ describe('automatic first daily signal', () => {
     expect(s.otherCount).toBe(0);
     expect(s.featured!.sessionDate).not.toBe(s.today);
     expect(sessionLabel(s.featured!.sessionDate, s.today)).toBe('Mon, Dec 21');
+  });
+});
+
+describe('free signal trust rules', () => {
+  it.each(['META', 'SPY', 'QQQ', 'NVDA'])('never pairs %s with an IWM-named strategy', symbol => {
+    expect(mapPublicSignals({ ...raw, symbol, strategy_id: 'iwm' }, now)!.strategyName).toBe('9/20 EMA Momentum');
+  });
+  it('keeps the IWM name only for IWM alerts and leaves other strategies unchanged', () => {
+    expect(publicStrategyName('iwm', 'IWM')).toBe('IWM 9/20 Momentum');
+    expect(publicStrategyName('orb', 'META')).toBe('Opening Bell');
+  });
+  it('reads as market closed on a weekend with no alerts, dated to the recorded session in ET', () => {
+    const s = mapPublicSignals({ ...raw, session_date: '2026-12-26', alert_count: 0, teaser_symbols: [] }, new Date('2026-12-26T17:00:00Z'))!;
+    expect(s.marketOpen).toBe(false);
+    expect(sessionState(s)).toBe('closed');
+    expect(recordedAt(s.featured!, s.today)).toBe('Mon, Dec 21 · 10:00 AM ET');
+  });
+  it('reads as closed before the open and on a market holiday', () => {
+    expect(sessionState(mapPublicSignals({ ...raw, alert_count: 0 }, new Date('2026-12-21T13:00:00Z'))!)).toBe('closed');
+    expect(sessionState(mapPublicSignals({ ...raw, session_date: '2026-12-25', alert_count: 0 }, new Date('2026-12-25T17:00:00Z'))!)).toBe('closed');
+  });
+  it('reads as waiting during regular hours with none yet, and live once alerts are recorded', () => {
+    expect(sessionState(mapPublicSignals({ ...raw, alert_count: 0 }, now)!)).toBe('waiting');
+    expect(sessionState(mapPublicSignals(raw, now)!)).toBe('live');
   });
 });
