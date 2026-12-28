@@ -1518,6 +1518,8 @@ export type Database = {
         Row: {
           created_at: string
           full_name: string
+          start_here_dismissed: boolean
+          start_here_done: string[]
           updated_at: string
           user_id: string
         }
@@ -1525,12 +1527,16 @@ export type Database = {
         Insert: {
           created_at?: string
           full_name?: string
+          start_here_dismissed?: boolean
+          start_here_done?: string[]
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
           full_name?: string
+          start_here_dismissed?: boolean
+          start_here_done?: string[]
           updated_at?: string
           user_id?: string
         }

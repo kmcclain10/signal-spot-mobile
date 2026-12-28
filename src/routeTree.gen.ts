@@ -39,6 +39,7 @@ import { Route as AuthenticatedPlansRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedScannerRouteImport } from './routes/_authenticated/scanner'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSignalsRouteImport } from './routes/_authenticated/signals'
+import { Route as AuthenticatedStartHereRouteImport } from './routes/_authenticated/start-here'
 import { Route as AuthenticatedStrategiesRouteImport } from './routes/_authenticated/strategies'
 import { Route as AuthenticatedTerminalRouteImport } from './routes/_authenticated/terminal'
 import { Route as AuthenticatedTradeRouteImport } from './routes/_authenticated/trade'
@@ -203,6 +204,11 @@ const AuthenticatedSignalsRoute = AuthenticatedSignalsRouteImport.update({
   path: '/signals',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStartHereRoute = AuthenticatedStartHereRouteImport.update({
+  id: '/start-here',
+  path: '/start-here',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStrategiesRoute = AuthenticatedStrategiesRouteImport.update({
   id: '/strategies',
   path: '/strategies',
@@ -298,6 +304,7 @@ export interface FileRoutesByFullPath {
   '/scanner': typeof AuthenticatedScannerRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/signals': typeof AuthenticatedSignalsRoute
+  '/start-here': typeof AuthenticatedStartHereRoute
   '/strategies': typeof AuthenticatedStrategiesRoute
   '/terminal': typeof AuthenticatedTerminalRoute
   '/trade': typeof AuthenticatedTradeRoute
@@ -341,6 +348,7 @@ export interface FileRoutesByTo {
   '/scanner': typeof AuthenticatedScannerRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/signals': typeof AuthenticatedSignalsRoute
+  '/start-here': typeof AuthenticatedStartHereRoute
   '/strategies': typeof StrategiesIndexRoute
   '/terminal': typeof AuthenticatedTerminalRoute
   '/trade': typeof AuthenticatedTradeRoute
@@ -385,6 +393,7 @@ export interface FileRoutesById {
   '/_authenticated/scanner': typeof AuthenticatedScannerRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/signals': typeof AuthenticatedSignalsRoute
+  '/_authenticated/start-here': typeof AuthenticatedStartHereRoute
   '/_authenticated/strategies': typeof AuthenticatedStrategiesRoute
   '/_authenticated/terminal': typeof AuthenticatedTerminalRoute
   '/_authenticated/trade': typeof AuthenticatedTradeRoute
@@ -430,6 +439,7 @@ export interface FileRouteTypes {
     | '/scanner'
     | '/settings'
     | '/signals'
+    | '/start-here'
     | '/strategies'
     | '/terminal'
     | '/trade'
@@ -473,6 +483,7 @@ export interface FileRouteTypes {
     | '/scanner'
     | '/settings'
     | '/signals'
+    | '/start-here'
     | '/strategies'
     | '/terminal'
     | '/trade'
@@ -516,6 +527,7 @@ export interface FileRouteTypes {
     | '/_authenticated/scanner'
     | '/_authenticated/settings'
     | '/_authenticated/signals'
+    | '/_authenticated/start-here'
     | '/_authenticated/strategies'
     | '/_authenticated/terminal'
     | '/_authenticated/trade'
@@ -771,6 +783,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSignalsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/start-here': {
+      id: '/_authenticated/start-here'
+      path: '/start-here'
+      fullPath: '/start-here'
+      preLoaderRoute: typeof AuthenticatedStartHereRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/strategies': {
       id: '/_authenticated/strategies'
       path: '/strategies'
@@ -871,6 +890,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedScannerRoute: typeof AuthenticatedScannerRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSignalsRoute: typeof AuthenticatedSignalsRoute
+  AuthenticatedStartHereRoute: typeof AuthenticatedStartHereRoute
   AuthenticatedStrategiesRoute: typeof AuthenticatedStrategiesRoute
   AuthenticatedTerminalRoute: typeof AuthenticatedTerminalRoute
   AuthenticatedTradeRoute: typeof AuthenticatedTradeRoute
@@ -890,6 +910,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedScannerRoute: AuthenticatedScannerRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSignalsRoute: AuthenticatedSignalsRoute,
+  AuthenticatedStartHereRoute: AuthenticatedStartHereRoute,
   AuthenticatedStrategiesRoute: AuthenticatedStrategiesRoute,
   AuthenticatedTerminalRoute: AuthenticatedTerminalRoute,
   AuthenticatedTradeRoute: AuthenticatedTradeRoute,

@@ -225,6 +225,13 @@
       "when": 1798220681831,
       "tag": "0031_signal_desk_voice_events_policy_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798433822731,
+      "tag": "0032_start_here_progress",
+      "breakpoints": true
     }
   ]
 }
